@@ -20,6 +20,7 @@ window.Hours = (function () {
   const dayRate = price => (+price || 0) * PER_DAY;
   const isMoney = it => !!it.lump || +it.price < 0;         // lump sums, credits and missing hours are money only
   const unitsOf = it => (isMoney(it) ? 0 : (+it.qty || 0) / PER_DAY);   // days worked on a line (a day = 8 hours)
+  const hasHours = it => !it.lump && !(+it.price < 0 && !it.missing);   // false for lump sums and money credits, which have no hours
   const hoursOf = it => (isMoney(it) ? 0 : +it.qty || 0);
 
   // up to 3 decimals, no trailing zeros: 8, 2.5, 0.125
@@ -46,5 +47,5 @@ window.Hours = (function () {
     return { ...d, schema: SCHEMA, invoices: (Array.isArray(d.invoices) ? d.invoices : []).map(migrateInvoice) };
   }
 
-  return { PER_DAY, SCHEMA, HOURLY_MAX, MISSING_RATE, hourly, dayRate, isMoney, unitsOf, hoursOf, trim, fmtHours, fmtDays, migrateItem, migrateInvoice, migrateDb };
+  return { PER_DAY, SCHEMA, HOURLY_MAX, MISSING_RATE, hourly, dayRate, isMoney, hasHours, unitsOf, hoursOf, trim, fmtHours, fmtDays, migrateItem, migrateInvoice, migrateDb };
 })();

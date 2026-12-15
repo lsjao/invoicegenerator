@@ -6,7 +6,7 @@ window.initProperties = function () {
   const rows = () => window.Dashboard.allRows();
   const dateOf = r => (r.date || '').slice(0, 10);
   let sel = null, q = '', sort = 'code';
-  const n1 = v => +(+v).toFixed(1);
+  const n1 = v => Hours.trim(v);   // days as decimals: 2.625
 
   function stats(code) {
     const rs = rows().filter(r => r.site === code);
@@ -49,7 +49,7 @@ window.initProperties = function () {
       <h4>Subcontractors on this property</h4>
       ${st.subs.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Total</th><th class="r">First</th><th class="r">Last</th></tr></thead><tbody>${st.subs.map(o => `<tr><th scope="row">${esc(o.name)}</th><td class="r">${n1(o.days)}</td><td class="r">${gbp(o.amt)}</td><td class="r">${o.first ? shortDate(o.first) : ''}</td><td class="r">${o.last ? shortDate(o.last) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing invoiced here yet.</p>'}
       <h4>All lines (${log.length})</h4>
-      ${log.length ? `<div class="table-wrap prop-log"><table class="data"><thead><tr><th>Date</th><th>Subcontractor</th><th>Invoice</th><th>Type</th><th class="r">Qty</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${log.map(r => `<tr><td>${dateOf(r) ? shortDate(dateOf(r)) : ''}${r.isWeek ? ' <small class="muted">week</small>' : ''}</td><td>${esc(r.sub)}</td><td>${esc(r.inv.number || '')}</td><td>${r.inv.legacy ? 'Past' : 'Invoice'}</td><td class="r">${r.qty}</td><td class="r">${gbp(r.gross)}</td><td>${r.inv.paid ? 'Paid' : '<b class="owed-txt">Unpaid</b>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No lines yet.</p>'}`;
+      ${log.length ? `<div class="table-wrap prop-log"><table class="data"><thead><tr><th>Date</th><th>Subcontractor</th><th>Invoice</th><th>Type</th><th class="r">Hours</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>${log.map(r => `<tr><td>${dateOf(r) ? shortDate(dateOf(r)) : ''}${r.isWeek ? ' <small class="muted">week</small>' : ''}</td><td>${esc(r.sub)}</td><td>${esc(r.inv.number || '')}</td><td>${r.inv.legacy ? 'Past' : 'Invoice'}</td><td class="r">${Hours.hasHours(r.it) ? Hours.trim(r.qty) : '–'}</td><td class="r">${gbp(r.gross)}</td><td>${r.inv.paid ? 'Paid' : '<b class="owed-txt">Unpaid</b>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No lines yet.</p>'}`;
   }
 
   function refresh() { renderList(); renderDetail(); if (window.IM.afterSitesChange) window.IM.afterSitesChange(); }

@@ -307,8 +307,9 @@
       out.items = entries.map(e => ({
         date: e.wholeWeek ? '' : e.date || (wc ? addDays(wc, e.day) : ''),
         ...(e.wholeWeek && wc ? { week: wc } : {}),
-        site: e.site, label: e.label, qty: e.qty,
-        price: e.price != null ? e.price : (out.rate || 0), vat: 'none'
+        // Lines are in hours: a day is 8 hours and the price is per hour (a day rate / 8)
+        site: e.site, label: e.label, qty: e.qty * Hours.PER_DAY,
+        price: Hours.hourly(e.price != null ? e.price : out.rate), vat: 'none'
       }));
       if (!out.paid && entries.some(e => e.named)) {
         const adv = findAdvance(text);

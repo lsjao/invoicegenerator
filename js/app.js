@@ -16,7 +16,7 @@
   const SEED = {
     subs: [],
     clients: [],   // your clients, properties and subcontractors are added in the tool or imported from a setup file
-    sites: [], rates: [], invoices: [],
+    sites: [], rates: [], invoices: [], schema: Hours.SCHEMA,
     settings: { prefix: 'INV-', nextNo: 1, vat: 'none', template: 'modern', clientId: '', dlMode: 'separate' }
   };
   // Data is encrypted at rest (js/vault.js); nothing loads until the password is entered.
@@ -36,8 +36,8 @@
       rate: i.rate === '' || i.rate == null ? '' : numOr(i.rate),
       from: { name: str(i.from?.name, 200), addr: str(i.from?.addr, 400), accName: str(i.from?.accName, 200), accNo: str(i.from?.accNo, 40), sort: str(i.from?.sort, 20) },
       to: { name: str(i.to?.name, 200), addr: str(i.to?.addr, 400) },
-      items: arr(i.items).map(it => ({ ...(it.lump ? { lump: true } : {}), ...(it.advance ? { advance: true } : {}), ...(ISO.test(it.week) ? { week: it.week } : {}), date: isoOr(it.date), site: str(it.site, 60), label: str(it.label, 60),
-        qty: numOr(it.qty, 1), price: numOr(it.price), vat: VATS.includes(String(it.vat)) ? String(it.vat) : 'none' })) };
+      items: arr(i.items).map(it => ({ ...(it.lump ? { lump: true } : {}), ...(it.advance ? { advance: true } : {}), ...(it.missing ? { missing: true } : {}), ...(ISO.test(it.week) ? { week: it.week } : {}), date: isoOr(it.date), site: str(it.site, 60), label: str(it.label, 60),
+        qty: numOr(it.qty, it.lump ? 1 : Hours.PER_DAY), price: numOr(it.price), vat: VATS.includes(String(it.vat)) ? String(it.vat) : 'none' })) };
     if (depth === 0 && i.prev && typeof i.prev === 'object') c.prev = cleanInvoice(i.prev, 1);   // the version before a replace, so it can be undone
     else delete c.prev;
     return c;
@@ -57,7 +57,8 @@
       autoLock: [0, 5, 15, 30, 60].includes(+st.autoLock) ? +st.autoLock : 15, sitesSeeded: !!st.sitesSeeded };
     return out;
   }
-  const normalize = v => clean(v ? { ...SEED, ...v, settings: { ...SEED.settings, ...v.settings } } : JSON.parse(JSON.stringify(SEED)));
+  // Older data (days) is converted to hours first, so every amount stays exactly the same; then it is cleaned
+  const normalize = v => clean(v ? { ...SEED, ...Hours.migrateDb(v), settings: { ...SEED.settings, ...v.settings }, schema: Hours.SCHEMA } : JSON.parse(JSON.stringify(SEED)));
   const db = normalize(await window.Vault.open());
   db.settings.template = 'modern';
   if (!db.settings.autoLock && db.settings.autoLock !== 0) db.settings.autoLock = 15;
@@ -178,7 +179,7 @@
   function applySub(sub, inv = cur) {
     if (!sub) return;
     Object.assign(inv.from, { name: sub.name, addr: sub.addr || '', accName: sub.accName || sub.name, accNo: sub.accNo || '', sort: sub.sort || '' });
-    if (sub.rate) { inv.rate = sub.rate; inv.items.forEach(it => { if (!+it.price && !isFree(it)) it.price = +sub.rate; }); }
+    if (sub.rate) { inv.rate = sub.rate; inv.items.forEach(it => { if (!+it.price && !isFree(it)) it.price = Hours.hourly(sub.rate); }); }
     if (sub.vat) { inv.vatAll = sub.vat; inv.items.forEach(it => (it.vat = sub.vat)); }
     if (inv !== cur || (!numberTouched && !editingId)) inv.number = numberFor(sub);
   }
@@ -258,7 +259,7 @@
         if (s && el._lastApplied !== s.id) { el._lastApplied = s.id; applySub(s); fillForm(); }
         $('#subSelect').value = s ? s.id : '';
       }
-      if (k === 'rate') cur.items.forEach(it => { if (!it._priceSet) it.price = +v || 0; });
+      if (k === 'rate') cur.items.forEach(it => { if (!it._priceSet && !Hours.isMoney(it)) it.price = Hours.hourly(v); });
       if (k === 'rate') renderItems();
       onChange();
     };
@@ -306,11 +307,13 @@
     if (!cur.weekStart) return toast('Pick the week commencing date first');
     const picked = dayPicks.map((on, i) => (on ? i : -1)).filter(i => i >= 0);
     if (!picked.length) return toast('Select at least one day');
-    for (const i of picked) cur.items.push({ date: P.addDays(pickSun(cur.weekStart), i), site: (cur.site || '').toUpperCase(), label: cur.label || 'Labour', qty: 1, price: +cur.rate || 0, vat: cur.vatAll || 'none' });
+    for (const i of picked) cur.items.push({ date: P.addDays(pickSun(cur.weekStart), i), site: (cur.site || '').toUpperCase(), label: cur.label || 'Labour', qty: Hours.PER_DAY, price: Hours.hourly(cur.rate), vat: cur.vatAll || 'none' });
     cur.items.sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
     renderItems(); renderDayPicks(); onChange();
   });
-  $('#addLine').addEventListener('click', () => { cur.items.push({ date: '', site: '', label: 'Labour', qty: 1, price: +cur.rate || 0, vat: cur.vatAll || 'none' }); renderItems(); onChange(); });
+  $('#addLine').addEventListener('click', () => { cur.items.push({ date: '', site: '', label: 'Labour', qty: Hours.PER_DAY, price: Hours.hourly(cur.rate), vat: cur.vatAll || 'none' }); renderItems(); onChange(); });
+  // Hours taken off for time not worked: money only, £20 per missing hour
+  $('#addMissing').addEventListener('click', () => { cur.items.push({ date: '', site: (cur.site || '').toUpperCase(), label: 'Missing hours', qty: 1, price: -Hours.MISSING_RATE, vat: cur.vatAll || 'none', missing: true }); renderItems(); onChange(); });
 
   function renderItems() {
     $('#itemsBody').innerHTML = cur.items.map((it, i) => `
@@ -318,17 +321,23 @@
         <td class="w-date"><input type="date" data-f="date" value="${esc(it.date)}"></td>
         <td><input data-f="site" value="${esc(it.site)}" list="dl-sites" size="6"></td>
         <td><input data-f="label" value="${esc(it.label)}" size="8"></td>
-        <td class="w-num"><input type="number" step="0.5" data-f="qty" value="${esc(it.qty)}"></td>
-        <td class="w-num"><input type="number" step="0.01" data-f="price" value="${esc(it.price)}"></td>
+        <td class="w-num"><input type="number" step="any" min="0" data-f="qty" value="${esc(it.qty)}" title="${it.lump ? 'Lump sum' : 'Hours (8 hours = 1 day)'}"></td>
+        <td class="w-num"><input type="number" step="any" data-f="price" value="${esc(it.price)}" title="${it.lump ? 'Amount' : 'Price per hour'}"></td>
         <td><select data-f="vat">${vatOptionsHtml(it.vat || 'none').replace(/ \(.*?\)/g, '')}</select></td>
         <td class="amt">${money(it.qty * it.price)}</td>
         <td><button class="x" data-del="${i}" title="Remove">×</button></td>
       </tr>`).join('') || '<tr><td colspan="8" class="muted small" style="padding:10px 4px">No lines yet. Pick days above and click “Add selected days”.</td></tr>';
     updateFormTotal();
   }
+  // Hours and days on the invoice, shown under the lines: "21h = 2.625 days"
+  function hoursSummary(inv) {
+    const h = inv.items.reduce((s, it) => s + Hours.hoursOf(it), 0), miss = inv.items.filter(it => it.missing).reduce((s, it) => s + (+it.qty || 0), 0);
+    return h || miss ? `${Hours.fmtHours(h)} worked = ${Hours.fmtDays(h)} day${Hours.fmtDays(h) === '1' ? '' : 's'}${miss ? ` · ${Hours.fmtHours(miss)} missing` : ''}` : '';
+  }
   function updateFormTotal() {
     const t = totals(cur);
-    $('#formTotal').textContent = cur.items.length ? `Subtotal ${gbp(t.sub)}${t.vatTotal ? `  ·  VAT ${gbp(t.vatTotal)}` : ''}  ·  Total ${gbp(t.total)}` : '';
+    const hs = hoursSummary(cur);
+    $('#formTotal').textContent = cur.items.length ? `${hs ? hs + '  ·  ' : ''}Subtotal ${gbp(t.sub)}${t.vatTotal ? `  ·  VAT ${gbp(t.vatTotal)}` : ''}  ·  Total ${gbp(t.total)}` : '';
   }
   $('#itemsBody').addEventListener('input', e => {
     const tr = e.target.closest('tr'); const f = e.target.dataset.f; if (!tr || !f) return;
@@ -372,9 +381,9 @@
     const last = past[0];
     for (const k of ['addr', 'accName', 'accNo', 'sort', 'phone', 'email']) if (!inv.from[k] && last.from[k]) inv.from[k] = last.from[k];
     if (!+inv.rate) {
-      const prices = last.items.map(i => +i.price).filter(v => v > 0), freq = {}; prices.forEach(v => (freq[v] = (freq[v] || 0) + 1));
+      const prices = last.items.filter(i => !i.lump && +i.price > 0).map(i => Hours.dayRate(i.price)), freq = {}; prices.forEach(v => (freq[v] = (freq[v] || 0) + 1));   // line prices are per hour, rates per day
       const top = Object.entries(freq).sort((x, y) => y[1] - x[1])[0];
-      if (top) { inv.rate = +top[0]; inv.items.forEach(it => { if (!+it.price && !isFree(it)) it.price = inv.rate; }); }
+      if (top) { inv.rate = +top[0]; inv.items.forEach(it => { if (!+it.price && !isFree(it)) it.price = Hours.hourly(inv.rate); }); }
     }
   }
   function applyParse(inv, r) {
@@ -399,7 +408,7 @@
       inv.items = r.items.map(it => {
         const res = P.resolveSite(it.site, db.sites);
         if (res.how && it.site) inv._fixes.push(res);
-        return { ...it, site: res.code, price: it.price || (it.advance ? 0 : +inv.rate || 0), vat };
+        return { ...it, site: res.code, price: it.price || (it.advance ? 0 : Hours.hourly(inv.rate)), vat };
       });
     }
     return sub;
@@ -544,7 +553,7 @@
           <label class="toggle" title="Include"><input type="checkbox" data-binc${inv._include ? ' checked' : ''}${problems(inv).length ? ' disabled' : ''}><span></span></label>
           <div class="l-name"><b class="bname">${esc(inv.from.name || 'Unknown')}</b>
             <span class="l-sub"><button type="button" class="l-no" data-bthumb="${i}" aria-label="Preview ${esc(inv.from.name)}">${esc(inv.number || 'No number')}</button>${days.length ? ` · ${shortDate(days[0])}${days.length > 1 ? '–' + shortDate(days[days.length - 1]) : ''}` : ''}</span></div>
-          <div class="l-num r">${inv.items.length}</div>
+          <div class="l-num r" title="${Hours.fmtHours(inv.items.reduce((s, x) => s + Hours.hoursOf(x), 0))} worked">${Hours.fmtDays(inv.items.reduce((s, x) => s + Hours.hoursOf(x), 0))}</div>
           <div class="l-num r"><b>${gbp(t.total)}</b></div>
           <div class="l-state">${issues ? `<span class="tag-state bad">${issues} to fix</span>` : (inv._warn || []).length ? `<span class="tag-state warn">Check</span>` : '<span class="tag-state ok">Ready</span>'}</div>
           <div class="l-act"><button class="btn small ghost" data-bact="edit">Edit</button><button class="x" data-bact="del" title="Remove" aria-label="Remove">×</button></div>
@@ -569,7 +578,7 @@
   function showBubble(el, inv) {
     const t = totals(inv);
     bubble.innerHTML = `<b>${esc(inv.from.name || 'Unknown')}</b><span class="muted small"> · ${esc(inv.number)}</span>
-      <table>${inv.items.map(it => `<tr><td>${esc(lineDesc(it))}</td><td class="r">${+it.qty !== 1 ? it.qty + ' × ' : ''}${gbp(it.price)}</td></tr>`).join('')}
+      <table>${inv.items.map(it => `<tr><td>${esc(lineDesc(it))}</td><td class="r">${Hours.hasHours(it) ? `${Hours.fmtHours(it.qty)} × ${gbp(it.price)}` : gbp(it.price)}</td></tr>`).join('')}
       <tr class="tot"><td>Total${t.vatTotal ? ' incl. VAT' : ''}</td><td class="r">${gbp(t.total)}</td></tr></table>`;
     bubble.hidden = false;
     const r = el.getBoundingClientRect();
@@ -608,7 +617,7 @@
     if (t.hasAttribute('data-bpaiddate')) { batch[t.closest('[data-bi]').dataset.bi].paidDate = t.value; renderPreview(); return; }
     if (e.target.hasAttribute('data-brate')) {
       const inv = batch[e.target.closest('[data-bi]').dataset.bi], v = +e.target.value;
-      if (v > 0) { inv.rate = v; inv.items.forEach(it => { if (!+it.price && !isFree(it)) it.price = v; }); inv._include = !problems(inv).length; renderBatch(); }
+      if (v > 0) { inv.rate = v; inv.items.forEach(it => { if (!+it.price && !isFree(it)) it.price = Hours.hourly(v); }); inv._include = !problems(inv).length; renderBatch(); }
       return;
     }
     if (!e.target.hasAttribute('data-binc')) return;
@@ -987,7 +996,7 @@
   let draftTimer;
   function onChange() {
     renderPreview();
-    clearTimeout(draftTimer); draftTimer = setTimeout(() => window.Vault.saveDraft({ cur, editingId, numberTouched }), 400);
+    clearTimeout(draftTimer); draftTimer = setTimeout(() => window.Vault.saveDraft({ cur, editingId, numberTouched, schema: Hours.SCHEMA }), 400);
   }
 
   /* ---------- Finish step ---------- */
@@ -1031,14 +1040,14 @@
     Object.assign(sub, { addr: inv.from.addr, accName: inv.from.accName, accNo: inv.from.accNo, sort: inv.from.sort });
     if (inv.from.phone) sub.phone = inv.from.phone;
     if (inv.from.email) sub.email = inv.from.email;
-    const rate = +(inv.items.find(it => !it.lump && +it.price > 0) || {}).price;
+    const rate = Hours.dayRate((inv.items.find(it => !Hours.isMoney(it) && +it.price > 0) || {}).price);   // saved rates are per day
     if (!sub.rate && rate) sub.rate = rate;
     bumpNumber(inv, sub);
     if (inv.to.name && !db.clients.find(c => c.name === inv.to.name)) db.clients.push({ id: uid(), name: inv.to.name, addr: inv.to.addr });
     const c = db.clients.find(c => c.name === inv.to.name);
     if (c) { c.addr = inv.to.addr; db.settings.clientId = c.id; }
     inv.items.forEach(it => { if (it.site && !db.sites.find(s => s.code === it.site)) db.sites.push({ code: it.site, name: '' }); });
-    inv.items.forEach(it => { const p = +it.price; if (p && !it.lump && !db.rates.includes(p)) db.rates.push(p); });
+    inv.items.forEach(it => { const p = Hours.dayRate(it.price); if (p > 0 && !Hours.isMoney(it) && !db.rates.includes(p)) db.rates.push(p); });
     db.rates.sort((a, b) => a - b);
   }
 
@@ -1347,7 +1356,7 @@
   /* ---------- Subcontractors tab ---------- */
   function subStats(sub) {
     const inv = db.invoices.filter(i => canonSub(i.from.name).toLowerCase() === sub.name.toLowerCase());
-    return { count: inv.length, total: inv.reduce((s, i) => s + totals(i).total, 0), owed: inv.filter(i => !i.paid).reduce((s, i) => s + totals(i).total, 0), days: inv.reduce((s, i) => s + i.items.reduce((a, it) => a + (+it.qty || 0), 0), 0) };
+    return { count: inv.length, total: inv.reduce((s, i) => s + totals(i).total, 0), owed: inv.filter(i => !i.paid).reduce((s, i) => s + totals(i).total, 0), days: inv.reduce((s, i) => s + i.items.reduce((a, it) => a + Hours.unitsOf(it), 0), 0) };
   }
   // The same person saved twice with the words in a different order ("Pisklov Oleksandr" / "Oleksandr Pisklov")
   const nameSet = n => String(n).toLowerCase().replace(/[^a-z\u0400-\u04ff ]/g, '').split(/\s+/).filter(Boolean).sort().join(' ');
@@ -1388,7 +1397,7 @@
           <th scope="row"><b>${esc(s.name)}</b><span class="cell-sub">${esc((s.addr || 'No address').replace(/\n/g, ', '))}${(s.aliases || []).length ? ' · also ' + esc(s.aliases.join(', ')) : ''}</span></th>
           <td class="mono">${s.accNo ? esc(s.accNo) + '<span class="cell-sub">' + esc(s.sort || '') + '</span>' : '<span class="muted">Not saved</span>'}</td>
           <td class="r">${s.rate ? gbp(s.rate) : '<span class="muted">None</span>'}${s.vat && s.vat !== 'none' ? `<span class="cell-sub">${vatLabel(s.vat)}</span>` : ''}</td>
-          <td class="r">${st.count}</td><td class="r">${st.days}</td><td class="r">${gbp(st.total)}</td>
+          <td class="r">${st.count}</td><td class="r">${Hours.trim(st.days)}</td><td class="r">${gbp(st.total)}</td>
           <td class="r${st.owed ? ' owed-txt' : ''}">${st.owed ? '<b>' + gbp(st.owed) + '</b>' : gbp(0)}</td>
           <td class="r nowrap"><button class="btn small ghost" data-sact="edit">Edit</button><button class="btn small" data-sact="new">New invoice</button></td>
         </tr>`;
@@ -1685,6 +1694,7 @@
   async function importSetup(file) {
     try {
       let data = JSON.parse(await file.text());
+      if (window.Vault.isNewer(data)) throw new Error('this file was made by a newer version of the tool. Nothing was changed.');
       if (window.Vault.isEncrypted(data)) {
         const pw = await askPassword('Enter the password this setup file was exported with.');
         if (pw == null) return toast('Import cancelled');
@@ -1765,14 +1775,14 @@
     } else if (s.type === 'days') {
       const ws = pickSun(cur.weekStart || lastMonday()); cur.weekStart = cur.weekStart || lastMonday();
       cur.items = SUN_NAMES.map((_, i) => i).filter(i => $(`[data-wd="${i}"]`).checked).map(i => ({
-        date: P.addDays(ws, i), site: $(`[data-ws="${i}"]`).value.toUpperCase(), label: cur.label || 'Labour', qty: 1, price: +cur.rate || 0, vat: cur.vatAll || 'none'
+        date: P.addDays(ws, i), site: $(`[data-ws="${i}"]`).value.toUpperCase(), label: cur.label || 'Labour', qty: Hours.PER_DAY, price: Hours.hourly(cur.rate), vat: cur.vatAll || 'none'
       }));
     } else {
       let v = $('#wizIn').value; if (s.fmt) v = s.fmt(v);
       set(cur, s.k, v);
       if (s.k === 'number') numberTouched = true;
       if (s.k === 'from.name') { const sub = findSub(v); if (sub) applySub(sub); if (!cur.from.accName) cur.from.accName = v; }
-      if (s.k === 'rate') cur.items.forEach(it => (it.price = +v || 0));
+      if (s.k === 'rate') cur.items.forEach(it => { if (!Hours.isMoney(it)) it.price = Hours.hourly(v); });
     }
     fillForm(); onChange();
   }
@@ -1799,7 +1809,7 @@
   /* ---------- Init ---------- */
   try { sessionStorage.removeItem('im.draft'); } catch (e) {}   // old unencrypted draft
   const d = await window.Vault.loadDraft();
-  if (d && d.cur) { cur = d.cur; cur.template = 'modern'; editingId = d.editingId; numberTouched = d.numberTouched; }
+  if (d && d.cur) { cur = (+d.schema || 1) >= Hours.SCHEMA ? d.cur : Hours.migrateInvoice(d.cur); cur.template = 'modern'; editingId = d.editingId; numberTouched = d.numberTouched; }
   fillForm(); updateBadge();
   let startTab = 'create'; try { startTab = sessionStorage.getItem('im.tab') || 'create'; } catch (e) {}
   $('#autosaveBadge').addEventListener('click', () => { setTab = 'backup'; $$('#setTabs .mode').forEach(b => b.classList.toggle('active', b.dataset.set === 'backup')); showTab('settings'); });

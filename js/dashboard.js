@@ -14,10 +14,10 @@ window.initDashboard = function () {
     const rows = [];
     for (const inv of db.invoices) {
       for (const it of inv.items) {
-        const credit = (+it.price || 0) < 0;   // an advance payment or credit: money only, never a day worked
+        const credit = (+it.price || 0) < 0;   // an advance payment, credit or missing hours: money only, never a day worked
         const net = (+it.qty || 0) * (+it.price || 0);
         const vat = it.vat !== 'none' && +it.vat > 0 ? net * +it.vat / 100 : 0;
-        rows.push({ inv, it, date: it.date || it.week || inv.date, isWeek: !it.date && !!it.week, sub: window.IM.canonSub(inv.from.name) || '(unnamed)', site: window.IM.canonSite(it.site || (credit ? ((inv.items.find(o => o.date === it.date && o.site) || inv.items.find(o => o.site) || {}).site) : '')) || '(no site)', qty: +it.qty || 0, days: it.lump || credit ? 0 : (+it.qty || 0), net, vat, gross: net + vat });
+        rows.push({ inv, it, date: it.date || it.week || inv.date, isWeek: !it.date && !!it.week, sub: window.IM.canonSub(inv.from.name) || '(unnamed)', site: window.IM.canonSite(it.site || (credit ? ((inv.items.find(o => o.date === it.date && o.site) || inv.items.find(o => o.site) || {}).site) : '')) || '(no site)', qty: +it.qty || 0, hours: Hours.hoursOf(it), days: Hours.unitsOf(it), net, vat, gross: net + vat });
       }
     }
     return rows;
@@ -96,7 +96,7 @@ window.initDashboard = function () {
       const h = max ? d.gross / max * 100 : 0;
       // Label every bar while they fit; with many weeks keep only the tallest and the latest
       const label = d.gross && (weeks.length <= 16 || d.gross === max || w === last) ? `<em>${gbp(d.gross).replace(/\.00$/, '')}</em>` : '';
-      const tip = `w/c ${dm(w)} ${w.slice(0, 4)}\n${gbp(d.gross)}\n${+d.days.toFixed(1)} days · ${d.subs.size} subcontractor(s) · ${d.invs.size} invoice(s)`;
+      const tip = `w/c ${dm(w)} ${w.slice(0, 4)}\n${gbp(d.gross)}\n${Hours.trim(d.days)} days · ${d.subs.size} subcontractor(s) · ${d.invs.size} invoice(s)`;
       return `<div class="vbar" data-tip="${esc(tip)}">${label}<i style="height:${d.gross ? Math.max(h, 1.5) : 0}%"></i></div>`;
     }).join('');
     let axis = el.nextElementSibling;
@@ -110,7 +110,7 @@ window.initDashboard = function () {
     const g = [...group(rows, key).values()].sort((a, b) => b.gross - a.gross);
     const max = g[0].gross || 1;
     el.innerHTML = g.map(d => {
-      const tip = `${d.key}${nameFn ? ' ' + nameFn(d.key) : ''}\n${gbp(d.gross)} (net ${gbp(d.net)})\n${+d.days.toFixed(1)} days · ${d.invs.size} invoice(s) · ${d.subs.size} subcontractor(s)`;
+      const tip = `${d.key}${nameFn ? ' ' + nameFn(d.key) : ''}\n${gbp(d.gross)} (net ${gbp(d.net)})\n${Hours.trim(d.days)} days · ${d.invs.size} invoice(s) · ${d.subs.size} subcontractor(s)`;
       return `<div class="hbar" data-tip="${esc(tip)}">
         <div class="nm">${esc(d.key)}${nameFn && nameFn(d.key) ? ` <small>${esc(nameFn(d.key))}</small>` : ''}</div>
         <div class="track"><i style="width:${d.gross / max * 100}%"></i></div>
@@ -141,8 +141,8 @@ window.initDashboard = function () {
         <span class="d">${d.getDate()}</span>${g ? `<span>${g.subs.size} sub${g.subs.size > 1 ? 's' : ''}</span><span class="t">${gbp(g.gross).replace(/\.00$/, '')}</span>` : ''}</div>`;
       if (i % 7 === 6) {
         const mon = iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 5)), w = byWeek.get(mon);   // the Monday of this Sunday-to-Saturday row
-        if (w) html += `<div class="cell weekbar${calSel === 'w' + mon ? ' sel' : ''}" data-day="w${mon}" data-tip="${esc(`Week ${shortDate(mon)} – ${shortDate(P.addDays(mon, 6))}\nNo daily breakdown\n${gbp(w.gross)} · ${+w.days.toFixed(1)} days\n${[...w.subs].join(', ')}`)}">
-          <span><b>Whole week ${dm(mon)} – ${dm(P.addDays(mon, 6))}</b> · no daily breakdown</span><span>${w.subs.size} sub${w.subs.size > 1 ? 's' : ''} · ${+w.days.toFixed(1)} days</span><span class="t">${gbp(w.gross)}</span></div>`;
+        if (w) html += `<div class="cell weekbar${calSel === 'w' + mon ? ' sel' : ''}" data-day="w${mon}" data-tip="${esc(`Week ${shortDate(mon)} – ${shortDate(P.addDays(mon, 6))}\nNo daily breakdown\n${gbp(w.gross)} · ${Hours.trim(w.days)} days\n${[...w.subs].join(', ')}`)}">
+          <span><b>Whole week ${dm(mon)} – ${dm(P.addDays(mon, 6))}</b> · no daily breakdown</span><span>${w.subs.size} sub${w.subs.size > 1 ? 's' : ''} · ${Hours.trim(w.days)} days</span><span class="t">${gbp(w.gross)}</span></div>`;
       }
     }
     $('#calendar').innerHTML = html;
@@ -150,16 +150,16 @@ window.initDashboard = function () {
     const sel = calSel && (isW ? byWeek.get(calSel.slice(1)) : byDay.get(calSel));
     const selTitle = !sel ? '' : isW ? `Week ${shortDate(calSel.slice(1))} – ${shortDate(P.addDays(calSel.slice(1), 6))}` : `${weekdayName(calSel)} ${shortDate(calSel)}`;
     $('#calDay').innerHTML = sel
-      ? `<b>${selTitle}</b> · ${gbp(sel.gross)}<table class="data" style="margin-top:6px"><tr><th>Subcontractor</th><th>Site</th>${isW ? '<th class="r">Days</th>' : ''}<th>Invoice</th><th class="r">Amount</th></tr>${sel.rows.map(r => `<tr><td>${esc(r.sub)}</td><td>${esc(r.site)}</td>${isW ? `<td class="r">${r.qty}</td>` : ''}<td>${esc(r.inv.number || 'Past record')}</td><td class="r">${gbp(r.gross)}</td></tr>`).join('')}</table>`
+      ? `<b>${selTitle}</b> · ${gbp(sel.gross)}<table class="data" style="margin-top:6px"><tr><th>Subcontractor</th><th>Site</th>${isW ? '<th class="r">Days</th>' : ''}<th>Invoice</th><th class="r">Amount</th></tr>${sel.rows.map(r => `<tr><td>${esc(r.sub)}</td><td>${esc(r.site)}</td>${isW ? `<td class="r">${Hours.trim(r.days)}</td>` : ''}<td>${esc(r.inv.number || 'Past record')}</td><td class="r">${gbp(r.gross)}</td></tr>`).join('')}</table>`
       : `<div class="cal-legend">Less <i></i><i style="background:#f1eacb"></i><i style="background:#e0d192"></i><i style="background:#C8B21B"></i><i style="background:#7a6c0f"></i> More · click a day for detail</div>`;
   }
 
   function lineTable(rows) {
     const sorted = rows.slice().sort((a, b) => b.date.localeCompare(a.date) || a.sub.localeCompare(b.sub));
     $('#lineCount').textContent = `${rows.length} line(s)`;
-    $('#lineTable').innerHTML = `<thead><tr><th>Date</th><th>Subcontractor</th><th>Site</th><th>Description</th><th class="r">Qty</th><th class="r">Price</th><th>VAT</th><th class="r">Total</th><th>Invoice</th><th>Status</th></tr></thead><tbody>` +
+    $('#lineTable').innerHTML = `<thead><tr><th>Date</th><th>Subcontractor</th><th>Site</th><th>Description</th><th class="r">Hours</th><th class="r">£ / hour</th><th>VAT</th><th class="r">Total</th><th>Invoice</th><th>Status</th></tr></thead><tbody>` +
       sorted.slice(0, 500).map(r => `<tr><td>${r.isWeek ? `w/c ${shortDate(r.date)}` : shortDate(r.date)}</td><td>${esc(r.sub)}</td><td>${esc(r.site)}</td><td>${esc(H.lineDesc(r.it))}</td>
-        <td class="r">${r.qty}</td><td class="r">${money(r.it.price)}</td><td>${H.vatLabel(r.it.vat)}</td><td class="r">${gbp(r.gross)}</td>
+        <td class="r">${Hours.hasHours(r.it) ? Hours.trim(r.qty) : '–'}</td><td class="r">${money(r.it.price)}</td><td>${H.vatLabel(r.it.vat)}</td><td class="r">${gbp(r.gross)}</td>
         <td><a href="#" data-edit="${r.inv.id}">${esc(r.inv.number || 'Past record')}</a></td><td>${r.inv.paid ? '<span class="pill paid">Paid</span>' : '<span class="pill">Unpaid</span>'}</td></tr>`).join('') + '</tbody>';
   }
 
@@ -198,8 +198,8 @@ window.initDashboard = function () {
   function csvText(rows) { const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`; return rows.map(r => r.map(q).join(',')).join('\r\n'); }
   function lineRows(rows) {
     rows = rows.slice().sort((a, b) => a.date.localeCompare(b.date));
-    return [['Date', 'Week commencing', 'Subcontractor', 'Site', 'Property', 'Description', 'Qty', 'Unit price', 'VAT', 'Net', 'VAT amount', 'Gross', 'Invoice', 'Invoice date', 'Type', 'Status', 'Paid on', 'Bill to']]
-      .concat(rows.map(r => [r.date, P.mondayOf(r.date), r.sub, r.site, siteName(r.site), H.lineDesc(r.it), r.qty, r.it.price, H.vatLabel(r.it.vat), r.net.toFixed(2), r.vat.toFixed(2), r.gross.toFixed(2), r.inv.number, r.inv.date, r.inv.legacy ? 'Past record' : 'Invoice', r.inv.paid ? 'Paid' : 'Unpaid', r.inv.paidDate || '', r.inv.to.name]));
+    return [['Date', 'Week commencing', 'Subcontractor', 'Site', 'Property', 'Description', 'Hours', 'Days', 'Price per hour', 'VAT', 'Net', 'VAT amount', 'Gross', 'Invoice', 'Invoice date', 'Type', 'Status', 'Paid on', 'Bill to']]
+      .concat(rows.map(r => [r.date, P.mondayOf(r.date), r.sub, r.site, siteName(r.site), H.lineDesc(r.it), Hours.hasHours(r.it) ? r.qty : '', Hours.trim(r.days), r.it.price, H.vatLabel(r.it.vat), r.net.toFixed(2), r.vat.toFixed(2), r.gross.toFixed(2), r.inv.number, r.inv.date, r.inv.legacy ? 'Past record' : 'Invoice', r.inv.paid ? 'Paid' : 'Unpaid', r.inv.paidDate || '', r.inv.to.name]));
   }
   function csv() {
     const blob = new Blob([csvText(lineRows(filtered()))], { type: 'text/csv' });

@@ -10,6 +10,7 @@ window.Vault = (function () {
   const ITER = 600000;      // PBKDF2-SHA256 work factor for new files (OWASP guidance); older files keep their own count
   let keyIter = ITER;       // work factor the current key was derived with
   const FORMAT = 'invoice-maker-encrypted';
+  const FILE_V = 2;   // 1 = days, 2 = hours (the data inside also carries schema); older files are converted on load
   const te = new TextEncoder(), td = new TextDecoder();
   let key = null, salt = null, chain = Promise.resolve();
 
@@ -30,7 +31,7 @@ window.Vault = (function () {
   async function seal(k, s, text, iter = keyIter) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, te.encode(text));
-    return { format: FORMAT, v: 1, kdf: 'PBKDF2-SHA256', iter, salt: b64(s), iv: b64(iv), ct: b64(ct) };
+    return { format: FORMAT, v: 2, kdf: 'PBKDF2-SHA256', iter, salt: b64(s), iv: b64(iv), ct: b64(ct) };
   }
   async function open_(k, box) {
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, k, unb64(box.ct));
@@ -138,6 +139,7 @@ window.Vault = (function () {
   }
   async function exportBackup(obj) { return JSON.stringify(await seal(key, salt, JSON.stringify(obj)), null, 1); }
   const isEncrypted = obj => obj && obj.format === FORMAT;
+  const isNewer = obj => !!obj && +obj.v > FILE_V;
   async function decryptBackup(box, pw) { return open_(await derive(pw, unb64(box.salt), box.iter || ITER), box); }
 
   async function changePassword(current, next, obj) {
@@ -153,5 +155,5 @@ window.Vault = (function () {
   async function lock() { await flush(); key = null; return open(); }
   function eraseAll() { [KEY_ENC, KEY_PLAIN].forEach(del); try { sessionStorage.clear(); } catch (e) {} }
 
-  return { open, save, flush, saveDraft, loadDraft, exportBackup, exportWithPassword, isEncrypted, decryptBackup, changePassword, lock, eraseAll };
+  return { open, save, flush, saveDraft, loadDraft, exportBackup, exportWithPassword, isEncrypted, isNewer, decryptBackup, changePassword, lock, eraseAll };
 })();

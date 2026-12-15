@@ -6,7 +6,7 @@ window.initSheet = function () {
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const sunOf = d => P.addDays(d, -new Date(d + 'T00:00:00Z').getUTCDay());
-  const n1 = v => +(+v).toFixed(1);
+  const n1 = v => Hours.trim(v);   // days as decimals: 2.625
   const long = d => `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}`;
 
   function weeks() {
@@ -29,7 +29,7 @@ window.initSheet = function () {
     });
   }
 
-  const chips = rs => rs.map(r => `<span class="ts-site">${esc(r.site)}${r.qty !== 1 ? ' ×' + +r.qty.toFixed(2) : ''}</span>`).join('');
+  const chips = rs => rs.map(r => `<span class="ts-site">${esc(r.site)}${r.isWeek ? ' ×' + Hours.trim(r.days) : r.hours !== Hours.PER_DAY ? ' ' + Hours.fmtHours(r.hours) : ''}</span>`).join('');
   const invLink = inv => inv.legacy
     ? `<span class="sh-past" title="Past record, no PDF">${esc(inv.number || 'Past record')}</span>`
     : `<a href="#" class="sh-inv" data-inv="${esc(inv.id)}" title="Open ${esc(inv.number)}">${esc(inv.number)}</a>`;

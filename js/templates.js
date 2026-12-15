@@ -32,7 +32,7 @@ window.TEMPLATES = {
     render(inv, h) {
       const t = h.totals(inv);
       const rows = inv.items.map(it => `
-        <tr><td>${h.esc(h.lineDesc(it))}</td><td>${h.num(it.qty)}</td><td>${h.money(it.price)}</td>
+        <tr><td>${h.esc(h.lineDesc(it))}</td><td>${Hours.hasHours(it) ? h.num(it.qty) : '–'}</td><td>${h.money(it.price)}</td>
         <td>${h.esc(h.vatLabel(it.vat))}</td><td>${h.money(it.qty * it.price)}</td></tr>`).join('');
       const vatRows = t.vat.map(v => `<tr><td>Total VAT ${v.rate}%</td><td>${h.money(v.amount)}</td></tr>`).join('');
       return `
@@ -45,7 +45,7 @@ window.TEMPLATES = {
         </div>
         <div class="c-from">${h.esc(inv.from.name)}<br>${h.lines(inv.from.addr)}</div>
         <table class="c-items">
-          <thead><tr><th style="width:62mm">Description</th><th style="width:20mm">Quantity</th><th style="width:34mm">Unit Price</th><th style="width:34mm">VAT</th><th>Amount ${h.esc(inv.currency)}</th></tr></thead>
+          <thead><tr><th style="width:62mm">Description</th><th style="width:20mm">Hours</th><th style="width:34mm">Price per hour</th><th style="width:34mm">VAT</th><th>Amount ${h.esc(inv.currency)}</th></tr></thead>
           <tbody>${rows}</tbody>
           <tfoot><tr><td colspan="5" style="padding:0;border:0">
             <table class="c-tot" style="position:static">
@@ -91,7 +91,7 @@ window.TEMPLATES = {
     render(inv, h) {
       const t = h.totals(inv);
       const rows = inv.items.map(it => `
-        <tr><td>${h.esc(h.lineDesc(it))}</td><td>${h.num(it.qty)}</td><td>${h.money(it.price)}</td>
+        <tr><td>${h.esc(h.lineDesc(it))}</td><td>${Hours.hasHours(it) ? h.num(it.qty) : '–'}</td><td>${h.money(it.price)}</td>
         <td>${h.esc(h.vatLabel(it.vat))}</td><td>${h.money(it.qty * it.price)}</td></tr>`).join('');
       const vatRows = t.vat.map(v => `<div><span>VAT ${v.rate}%</span><span>${h.money(v.amount)}</span></div>`).join('');
       return `
@@ -105,7 +105,7 @@ window.TEMPLATES = {
           <div style="text-align:right"><small>Bill to</small><b>${h.esc(inv.to.name)}</b><br>${h.lines(inv.to.addr)}</div>
         </div>
         <table>
-          <thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>VAT</th><th>Amount ${h.esc(inv.currency)}</th></tr></thead>
+          <thead><tr><th>Description</th><th>Hours</th><th>Price per hour</th><th>VAT</th><th>Amount ${h.esc(inv.currency)}</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <div class="m-tot">
