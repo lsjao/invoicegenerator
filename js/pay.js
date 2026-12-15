@@ -7,7 +7,8 @@
  * Three tables:
  *   To pay    Date issued, Contact, Property, To pay this week; grouped by contact, with a total per contact and a grand total
  *   Rows      One row per invoice per property: dates, rate, days (decimals), total, invoice file name
- *   Reconcile The daily log against its summary: summary, log per day, logged pounds, difference, separate amounts, notes
+ *   Reconcile Three sources side by side for the log's week: the group's summary, the daily log, and the invoices already made.
+ *             Summary, log per day, logged pounds, difference, separate amounts, then what was invoiced and whether it agrees
  *
  * PayCalc is pure (no page needed), so it can be tested on its own. initPay draws the tab.
  */
@@ -77,21 +78,67 @@ window.PayCalc = (function () {
   // The latest pay week that has anything in it (the one you are most likely paying now)
   function latestWeek(rows) { const w = rows.filter(r => !r.legacy).map(r => r.payWeek).sort(); return w.length ? w[w.length - 1] : ''; }
 
-  // Reconcile: the daily log against its summary, one row per person
-  function reconcile(log) {
-    const day = h => H.fmtDays(h);
-    return (log.compare || []).map(c => {
+  // What the invoices already made say about one week (Monday to Sunday), per person.
+  // A dated line counts when its date is in the week, a whole-week line when it is for that Monday,
+  // and a line with no date (a fixed amount, a credit) goes with its invoice.
+  function weekInvoices(invoices, week, canonSub = x => x) {
+    const end = addDays(week, 6), out = new Map();
+    for (const inv of invoices) {
+      if (inv.legacy) continue;
+      const touches = inv.items.some(it => (it.date && it.date >= week && it.date <= end) || it.week === week) || inv.weekStart === week;
+      if (!touches) continue;
+      const name = canonSub(inv.from.name) || inv.from.name, key = String(name).toLowerCase();
+      const e = out.get(key) || { name, hours: 0, pay: 0, invs: [] };
+      for (const it of inv.items) {
+        const inWeek = it.date ? it.date >= week && it.date <= end : it.week ? it.week === week : true;
+        if (!inWeek) continue;
+        e.pay += lineGross(it);
+        if (!H.isMoney(it)) e.hours += +it.qty || 0;
+      }
+      e.invs.push({ id: inv.id, number: inv.number || '', paid: !!inv.paid });
+      out.set(key, e);
+    }
+    return out;
+  }
+
+  // Reconcile: the daily log against its summary and, when invoices are given, against the invoices made for that week
+  function reconcile(log, opts = {}) {
+    const day = h => H.fmtDays(h), plural = h => `${day(h)} day${day(h) === '1' ? '' : 's'}`;
+    const inv = opts.invoices ? weekInvoices(opts.invoices, log.week, opts.canonSub) : null;
+    const used = new Set();
+    const rows = (log.compare || []).map(c => {
       const logged = c.logPay == null ? null : c.logPay - c.lump;
+      const key = c.person.toLowerCase(), w = inv && inv.get(key);
+      if (w) used.add(key);
+      let invoice = null;
+      if (inv) {
+        const hasLog = c.logHours > 0 || c.lump > 0;
+        if (!w) invoice = { status: hasLog ? 'none' : 'n/a', hours: null, pay: null, numbers: [], ids: [], diffHours: null, diffPay: null };
+        else {
+          const diffHours = w.hours - c.logHours, diffPay = c.logPay == null ? null : w.pay - c.logPay;
+          const same = Math.abs(diffHours) < 1e-9 && (diffPay == null || Math.abs(diffPay) < 0.005);
+          invoice = { status: same ? 'match' : 'differs', hours: w.hours, pay: w.pay, numbers: w.invs.map(i => i.number), ids: w.invs.map(i => i.id), diffHours, diffPay };
+        }
+      }
+      const logMismatch = c.status === 'differs' || c.status === 'logonly' || c.status === 'summaryonly';
       return {
         person: c.person, status: c.status,
-        summary: c.summaryHours == null ? '' : `${day(c.summaryHours)} day${day(c.summaryHours) === '1' ? '' : 's'}`,
+        summary: c.summaryHours == null ? '' : plural(c.summaryHours),
         summaryPay: c.summaryPay == null ? null : c.summaryPay - c.lump,
         perDay: c.perDay.map(d => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.day]} ${day(d.hours)}`).join(', '),
         logged, diff: logged != null && c.summaryPay != null ? logged - (c.summaryPay - c.lump) : null,
         separate: c.lump || 0, total: c.logPay,
-        notes: c.notes.join('; '), mismatch: c.status === 'differs' || c.status === 'logonly' || c.status === 'summaryonly'
+        invoice, notes: c.notes.join('; '),
+        mismatch: logMismatch || (!!invoice && (invoice.status === 'none' || invoice.status === 'differs'))
       };
     });
+    // invoices for this week from people who are not in the log at all
+    if (inv) for (const [key, w] of inv) if (!used.has(key)) rows.push({
+      person: w.name, status: 'invonly', summary: '', summaryPay: null, perDay: '', logged: null, diff: null, separate: 0, total: null,
+      invoice: { status: 'only', hours: w.hours, pay: w.pay, numbers: w.invs.map(i => i.number), ids: w.invs.map(i => i.id), diffHours: w.hours, diffPay: null },
+      notes: 'Invoiced, but not in the log', mismatch: true
+    });
+    return rows;
   }
 
   /* ---------- Text output (paste into email or a spreadsheet) ---------- */
@@ -119,14 +166,24 @@ window.PayCalc = (function () {
     rows.forEach(r => out.push([dmy(r.issued), dmy(r.paidDate), r.contact, r.property, r.rate == null ? '' : money(r.rate, withPound), days3(r.days), money(r.total, withPound), r.link]));
     return tab(out);
   }
+  const dayWord = h => { const d = H.fmtDays(h); return d + (d === '1' ? ' day' : ' days'); };
+  const checkText = r => {
+    const v = r.invoice; if (!v) return '';
+    if (v.status === 'match') return 'Agrees';
+    if (v.status === 'none') return 'Not invoiced yet';
+    if (v.status === 'only') return 'Invoiced, not in the log';
+    if (v.status === 'differs') return `Invoice differs: ${v.diffHours > 0 ? '+' : v.diffHours < 0 ? '−' : ''}${dayWord(Math.abs(v.diffHours))}`;
+    return '';
+  };
   function tsvReconcile(rec, withPound = true) {
     const m = v => (v == null ? '' : money(v, withPound));
-    const out = [['Subcontractor', 'Summary', 'Total', 'Log per day', 'Logged £', 'Difference', 'Separate', 'Total', 'Notes']];
-    rec.forEach(r => out.push([r.person, r.summary, m(r.summaryPay), r.perDay, m(r.logged), m(r.diff), r.separate ? money(r.separate, withPound) : '', m(r.total), r.notes]));
+    const out = [['Subcontractor', 'Summary', 'Total', 'Log per day', 'Logged £', 'Difference', 'Separate', 'Total', 'Invoiced', 'Invoice total', 'Invoices', 'Check', 'Notes']];
+    rec.forEach(r => out.push([r.person, r.summary, m(r.summaryPay), r.perDay, m(r.logged), m(r.diff), r.separate ? money(r.separate, withPound) : '', m(r.total),
+      r.invoice && r.invoice.hours != null ? dayWord(r.invoice.hours) : '', r.invoice ? m(r.invoice.pay) : '', r.invoice ? r.invoice.numbers.join(', ') : '', checkText(r), r.notes]));
     return tab(out);
   }
 
-  return { payFriday, homeWeek, build, toPay, latestWeek, reconcile, tsvToPay, tsvRows, tsvReconcile, money, dmy, addDays };
+  return { payFriday, homeWeek, build, toPay, latestWeek, weekInvoices, reconcile, checkText, dayWord, tsvToPay, tsvRows, tsvReconcile, money, dmy, addDays };
 })();
 
 window.initPay = function () {
@@ -150,7 +207,7 @@ window.initPay = function () {
     const all = lookup();
     if (state.view === 'topay') return { kind: 'topay', tp: C.toPay(all, state.friday, { unpaidOnly: state.unpaidOnly }) };
     if (state.view === 'rows') return { kind: 'rows', rows: all.filter(r => r.payWeek === state.friday && (!state.unpaidOnly || !r.paid)) };
-    return { kind: 'reconcile', log: window.IM.lastLog, rec: window.IM.lastLog ? C.reconcile(window.IM.lastLog) : [] };
+    return { kind: 'reconcile', log: window.IM.lastLog, rec: window.IM.lastLog ? C.reconcile(window.IM.lastLog, { invoices: db.invoices, canonSub: window.IM.canonSub }) : [] };
   }
 
   function tableHtml(d) {
@@ -170,8 +227,26 @@ window.initPay = function () {
     }
     if (!d.log) return '<p class="muted">Paste the week’s daily log in Week → Quick paste first. The comparison with its summary then appears here.</p>';
     const x = v => (v == null ? '<span class="muted">–</span>' : m(v));
-    return `<table class="data pay-table"><thead><tr><th>Subcontractor</th><th>Summary</th><th class="r">Total</th><th>Log per day</th><th class="r">Logged ${state.noPound ? '' : '£'}</th><th class="r">Difference</th><th class="r">Separate</th><th class="r">Total</th><th>Notes</th></tr></thead><tbody>${d.rec.map(r =>
-      `<tr class="${r.mismatch ? 'log-diff' : ''}"><td><b>${esc(r.person)}</b></td><td>${esc(r.summary) || '<span class="muted">–</span>'}</td><td class="r">${x(r.summaryPay)}</td><td>${esc(r.perDay)}</td><td class="r">${x(r.logged)}</td><td class="r">${x(r.diff)}</td><td class="r">${r.separate ? m(r.separate) : ''}</td><td class="r">${x(r.total)}</td><td class="small">${esc(r.notes)}</td></tr>`).join('')}</tbody></table>`;
+    const chips = r => {
+      const out = [], st = { differs: 'Log and summary differ', logonly: 'Not in the summary', summaryonly: 'Not in the log' }[r.status];
+      if (st) out.push(['bad', st]);
+      const v = r.invoice;
+      if (v) {
+        if (v.status === 'none') out.push(['bad', 'Not invoiced yet']);
+        else if (v.status === 'only') out.push(['bad', 'Invoiced, not in the log']);
+        else if (v.status === 'differs') out.push(['bad', `Invoice ${v.diffHours > 0 ? 'has ' + C.dayWord(v.diffHours) + ' more' : v.diffHours < 0 ? 'is ' + C.dayWord(-v.diffHours) + ' short' : 'amount differs'}${v.diffPay ? ' · ' + m(v.diffPay) : ''}`]);
+      }
+      if (!out.length && v && v.status === 'match') out.push(['ok', 'Agrees']);
+      return out.map(([k, t]) => `<span class="tag-state ${k}">${esc(t)}</span>`).join(' ');
+    };
+    const invCell = r => {
+      const v = r.invoice; if (!v || v.hours == null) return '<span class="muted">–</span>';
+      const nums = v.numbers.map((n, i) => `<a href="#" data-inv="${esc(v.ids[i])}">${esc(n)}</a>`).join(', ');
+      return `<b>${Hours.fmtDays(v.hours)}</b> ${Hours.fmtDays(v.hours) === '1' ? 'day' : 'days'}<span class="cell-sub">${m(v.pay)}</span><span class="cell-sub">${nums}</span>`;
+    };
+    const head = `<tr><th>Subcontractor</th><th>Summary</th><th class="r">Total</th><th>Log per day</th><th class="r">Logged ${state.noPound ? '' : '£'}</th><th class="r">Difference</th><th class="r">Separate</th><th class="r">Total</th><th class="r">Invoiced</th><th>Check</th><th>Notes</th></tr>`;
+    return `<table class="data pay-table">${'<thead>' + head + '</thead>'}<tbody>${d.rec.map(r =>
+      `<tr class="${r.mismatch ? 'log-diff' : ''}"><td><b>${esc(r.person)}</b></td><td>${esc(r.summary) || '<span class="muted">–</span>'}</td><td class="r">${x(r.summaryPay)}</td><td>${esc(r.perDay)}</td><td class="r">${x(r.logged)}</td><td class="r">${x(r.diff)}</td><td class="r">${r.separate ? m(r.separate) : ''}</td><td class="r">${x(r.total)}</td><td class="r">${invCell(r)}</td><td>${chips(r)}</td><td class="small">${esc(r.notes)}</td></tr>`).join('')}</tbody></table>`;
   }
   // Totals across the top of Pay for what is shown below
   function renderBand(d) {
@@ -186,7 +261,8 @@ window.initPay = function () {
       html = item(true, 'This pay week', m(total), longFriday(state.friday)) + item(false, 'Rows', d.rows.length, 'invoice and property') + item(false, 'Days', Hours.trim(days), 'worked');
     } else if (d.kind === 'reconcile' && d.rec.length) {
       const bad = d.rec.filter(r => r.mismatch).length, tot = d.rec.reduce((s, r) => s + (r.total || 0), 0);
-      html = item(true, 'Logged pay', m(tot), 'week of ' + C.dmy(d.log.week)) + item(false, 'People', d.rec.length, 'in the log') + item(false, 'To check', bad, bad ? 'differ from the summary' : 'everything agrees');
+      const invoiced = d.rec.filter(r => r.invoice && r.invoice.status === 'match').length, noInv = d.rec.filter(r => r.invoice && r.invoice.status === 'none').length;
+      html = item(true, 'Logged pay', m(tot), 'week of ' + C.dmy(d.log.week)) + item(false, 'People', d.rec.length, 'in the log') + item(false, 'Invoiced and agreeing', invoiced, noInv ? noInv + ' not invoiced yet' : 'of ' + d.rec.length) + item(false, 'To check', bad, bad ? 'need a look' : 'everything agrees');
     }
     $('#payBand').innerHTML = html;
   }
@@ -206,7 +282,7 @@ window.initPay = function () {
     $('#payPast').checked = state.past;
     $('#payUnpaidWrap').hidden = rec; $('#payPastWrap').hidden = state.view !== 'rows';
     $('#payHint').textContent = rec
-      ? 'The last daily log you checked, against its summary. Pink rows differ. Total is the log hours at each person’s saved rate, plus any separate fixed amount.'
+      ? 'The last daily log you checked, against the group’s summary and against the invoices already made for that week. Pink rows need a look. Total is the log hours at each person’s saved rate plus any separate fixed amount; Invoiced is what the invoices for that week add up to.'
       : 'Paid at the end of Friday. Saturday and Sunday work is paid the following Friday. No one-week bond.';
     $('#payWrap').innerHTML = tableHtml(d);
     renderBand(d);

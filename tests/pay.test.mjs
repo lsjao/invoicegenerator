@@ -103,5 +103,54 @@ test('Reconcile: summary, log, difference, separate amount and notes per person'
   assert.equal(anna.summary, '2 days');
   assert.equal(anna.perDay, 'Mon 1, Tue 1');
   const t = C.tsvReconcile(rec, false).split('\n');
-  assert.equal(t[0], 'Subcontractor\tSummary\tTotal\tLog per day\tLogged £\tDifference\tSeparate\tTotal\tNotes');
+  assert.equal(t[0], 'Subcontractor\tSummary\tTotal\tLog per day\tLogged £\tDifference\tSeparate\tTotal\tInvoiced\tInvoice total\tInvoices\tCheck\tNotes');
+});
+
+/* ---------- Reconcile against the invoices already made ---------- */
+const rdb = { subs: [{ name: 'Anna Kowal', rate: 160 }, { name: 'John Smith', rate: 130 }, { name: 'Peter Novak', rate: 200 }], sites: [{ code: '19MR' }], clients: [] };
+const rlog = plain(LogParser.parse('Monday:\n19mr:\n- Anna\n- John\n- Peter\nTuesday:\n19mr:\n- Anna\n- John\n\nAnna - 2 days\nJohn - 2 days\nPeter - 1 day', rdb, { week: '2026-11-30' }));
+const inv2 = [
+  mk('r1', 'INV-0201', 'Anna Kowal', '2026-12-04', [lab('2026-11-30', '19MR'), lab('2026-12-01', '19MR')]),                                   // agrees
+  mk('r2', 'INV-0202', 'Anna Kowal', '2026-12-11', [lab('2026-12-07', '19MR')]),                                                              // another week: left out
+  mk('r3', 'INV-0203', 'John Smith', '2026-12-04', [lab('2026-11-30', '19MR', 8, 16.25), { date: '', site: '64RW', label: 'Fixed amount', qty: 1, price: 50, vat: 'none', lump: true }]),   // a day short, plus a fixed amount
+  mk('r4', 'INV-0204', 'Kate Green', '2026-12-04', [lab('2026-12-02', '19MR')]),                                                              // not in the log
+  mk('r5', '', 'Peter Novak', '2026-03-02', [{ date: '', site: '7ED', label: 'Labour', qty: 1, price: 480, vat: 'none', lump: true }], { legacy: true }),   // past record: ignored
+];
+const rec2 = plain(C.reconcile(rlog, { invoices: inv2, canonSub: x => x }));
+const rrow = n => rec2.find(r => r.person === n);
+
+test('Reconcile: an invoice that agrees with the log is marked, other weeks and past records are left out', () => {
+  const a = rrow('Anna Kowal');
+  assert.equal(a.invoice.status, 'match');
+  assert.deepEqual(a.invoice.numbers, ['INV-0201']);
+  assert.equal(a.invoice.hours, 16); assert.equal(a.invoice.pay, 320);
+  assert.equal(a.mismatch, false);
+});
+
+test('Reconcile: an invoice a day short shows the difference in days and money, and counts the fixed amount', () => {
+  const j = rrow('John Smith');
+  assert.equal(j.invoice.status, 'differs');
+  assert.equal(j.invoice.hours, 8);
+  assert.equal(j.invoice.diffHours, -8);
+  assert.equal(j.invoice.pay, 130 + 50);               // a day at £130 plus the fixed £50 that follows the invoice
+  assert.equal(j.invoice.diffPay, 180 - 260);          // against what the log is worth (2 days at £130)
+  assert.equal(j.mismatch, true);
+  assert.equal(C.checkText(j), 'Invoice differs: −1 day');
+});
+
+test('Reconcile: someone in the log with no invoice, and an invoice for someone not in the log', () => {
+  const p = rrow('Peter Novak');
+  assert.equal(p.invoice.status, 'none'); assert.equal(C.checkText(p), 'Not invoiced yet'); assert.equal(p.mismatch, true);
+  const k = rrow('Kate Green');
+  assert.equal(k.invoice.status, 'only'); assert.equal(k.status, 'invonly'); assert.equal(k.mismatch, true);
+  assert.equal(rec2.length, 4);
+});
+
+test('Reconcile: without invoices it behaves as before, and the text export carries the invoice columns', () => {
+  const plainRec = plain(C.reconcile(rlog));
+  assert.equal(plainRec.every(r => r.invoice === null), true);
+  const t = C.tsvReconcile(rec2, true).split('\n');
+  const jl = t.find(l => l.startsWith('John Smith')).split('\t');
+  assert.equal(jl[8], '1 day'); assert.equal(jl[9], '£180.00'); assert.equal(jl[10], 'INV-0203'); assert.equal(jl[11], 'Invoice differs: −1 day');
+  assert.equal(t.find(l => l.startsWith('Anna Kowal')).split('\t')[11], 'Agrees');
 });

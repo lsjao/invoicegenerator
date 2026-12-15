@@ -5,7 +5,7 @@ Static invoice tool for subcontractor labour invoices. Open `index.html` in a br
 ## Pages
 - **Week**: paste the site's daily log (or a by-person list, a roster, or fill a form). The log is read into hours per person per day per property and compared with its summary lines before anything is created. Then queue the invoices.
 - **Invoices**: everything made so far, with unpaid totals. Download as PDFs or one ZIP, mark paid, edit, copy to next week, archive.
-- **Pay**: what is paid at the end of Friday (weekend work is paid the following Friday). To pay, one row per invoice per property, and a reconcile table for the log against its summary. Copy as tab text or download a PDF.
+- **Pay**: what is paid at the end of Friday (weekend work is paid the following Friday). To pay, one row per invoice per property, and **Reconcile**: three sources side by side for the week of the log you last checked, the group's summary, the daily log, and the invoices already made. Each person shows Agrees, Not invoiced yet, Invoice is N days short or over, or Invoiced but not in the log; pink rows need a look. Copy as tab text or download a PDF.
 - **People**: subcontractors with address, bank details, day rate, VAT and numbering.
 - **Properties**: codes, names, areas and spend per property.
 - **Sheets**: Timesheet (days worked per person) and Weekly sheet (who worked where each day, as a PDF with the invoices attached).
