@@ -168,10 +168,27 @@ window.initPay = function () {
         `<tr><td>${C.dmy(r.issued)}</td><td>${C.dmy(r.paidDate)}</td><td>${esc(r.contact)}</td><td>${esc(r.property)}</td><td class="r">${r.rate == null ? '' : m(r.rate)}</td><td class="r">${Hours.trim(r.days)}</td><td class="r">${m(r.total)}</td><td>${r.legacy ? esc(r.link) : `<a href="#" data-inv="${esc(r.invId)}">${esc(r.link)}</a>`}</td></tr>`).join('')}
         <tr class="pay-grand"><td></td><td></td><td>Total</td><td></td><td></td><td class="r">${Hours.trim(days)}</td><td class="r">${m(total)}</td><td></td></tr></tbody></table>`;
     }
-    if (!d.log) return '<p class="muted">Paste the week’s daily log in Create → Quick paste first. The comparison with its summary then appears here.</p>';
+    if (!d.log) return '<p class="muted">Paste the week’s daily log in Week → Quick paste first. The comparison with its summary then appears here.</p>';
     const x = v => (v == null ? '<span class="muted">–</span>' : m(v));
     return `<table class="data pay-table"><thead><tr><th>Subcontractor</th><th>Summary</th><th class="r">Total</th><th>Log per day</th><th class="r">Logged ${state.noPound ? '' : '£'}</th><th class="r">Difference</th><th class="r">Separate</th><th class="r">Total</th><th>Notes</th></tr></thead><tbody>${d.rec.map(r =>
       `<tr class="${r.mismatch ? 'log-diff' : ''}"><td><b>${esc(r.person)}</b></td><td>${esc(r.summary) || '<span class="muted">–</span>'}</td><td class="r">${x(r.summaryPay)}</td><td>${esc(r.perDay)}</td><td class="r">${x(r.logged)}</td><td class="r">${x(r.diff)}</td><td class="r">${r.separate ? m(r.separate) : ''}</td><td class="r">${x(r.total)}</td><td class="small">${esc(r.notes)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  // Totals across the top of Pay for what is shown below
+  function renderBand(d) {
+    const item = (lead, label, value, sub) => `<div class="band-item${lead ? ' lead' : ''}"><small>${label}</small><b>${value}</b><span>${sub}</span></div>`;
+    let html = '';
+    if (d.kind === 'topay' && d.tp.groups.length) {
+      const days = d.tp.groups.reduce((s, g) => s + g.rows.reduce((a, r) => a + r.days, 0), 0);
+      const invs = new Set(d.tp.groups.flatMap(g => g.rows.map(r => r.invId))).size;
+      html = item(true, state.unpaidOnly ? 'To pay' : 'This pay week', m(d.tp.grand), longFriday(state.friday)) + item(false, 'People', d.tp.groups.length, 'to pay') + item(false, 'Days', Hours.trim(days), 'worked') + item(false, 'Invoices', invs, state.unpaidOnly ? 'unpaid' : 'in total');
+    } else if (d.kind === 'rows' && d.rows.length) {
+      const days = d.rows.reduce((s, r) => s + r.days, 0), total = d.rows.reduce((s, r) => s + r.total, 0);
+      html = item(true, 'This pay week', m(total), longFriday(state.friday)) + item(false, 'Rows', d.rows.length, 'invoice and property') + item(false, 'Days', Hours.trim(days), 'worked');
+    } else if (d.kind === 'reconcile' && d.rec.length) {
+      const bad = d.rec.filter(r => r.mismatch).length, tot = d.rec.reduce((s, r) => s + (r.total || 0), 0);
+      html = item(true, 'Logged pay', m(tot), 'week of ' + C.dmy(d.log.week)) + item(false, 'People', d.rec.length, 'in the log') + item(false, 'To check', bad, bad ? 'differ from the summary' : 'everything agrees');
+    }
+    $('#payBand').innerHTML = html;
   }
   function textOut(d) {
     const p = !state.noPound;
@@ -192,6 +209,7 @@ window.initPay = function () {
       ? 'The last daily log you checked, against its summary. Pink rows differ. Total is the log hours at each person’s saved rate, plus any separate fixed amount.'
       : 'Paid at the end of Friday. Saturday and Sunday work is paid the following Friday. No one-week bond.';
     $('#payWrap').innerHTML = tableHtml(d);
+    renderBand(d);
     $('#payCopy').disabled = $('#payPdf').disabled = (d.kind === 'topay' && !d.tp.groups.length) || (d.kind === 'rows' && !d.rows.length) || (d.kind === 'reconcile' && !d.rec.length);
   }
 

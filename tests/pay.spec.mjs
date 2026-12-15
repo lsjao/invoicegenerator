@@ -38,7 +38,7 @@ test('every invoice is split into pay-week rows that add up to its total', async
 });
 
 test('the Pay tab shows To pay grouped by contact with a grand total that matches the rows', async () => {
-  await page.click('[data-tab=pay]');
+  await page.click('.rail [data-tab=pay]');
   await page.locator('#payUnpaid').uncheck();
   await expect(page.locator('.pay-table')).toBeVisible();
   const shown = await page.locator('.pay-grand td.r').innerText();
@@ -94,11 +94,11 @@ test('Reconcile shows the last checked log, with mismatch rows tinted', async ()
     const site = window.IM.db.sites.find(s => /^\d{2,3}[A-Z]{2}$/.test(s.code)).code;
     return { a: subs[0].name.split(' ')[0], b: subs[1].name.split(' ')[0], site };
   });
-  await page.click('[data-tab=create]'); await page.click('[data-mode=paste]');
+  await page.click('.rail [data-tab=create]'); await page.click('[data-mode=paste]');
   await page.fill('#pasteBox', `For the week of December 14, 2026:\nMonday:\n${pick.site}:\n- ${pick.a}\n- ${pick.b}\nTuesday:\n${pick.site}:\n- ${pick.a}\n\n${pick.a} - 2 days\n${pick.b} - 2 days`);
   await page.click('#extractBtn');
   await expect(page.locator('.log-table')).toBeVisible();
-  await page.click('[data-tab=pay]');
+  await page.click('.rail [data-tab=pay]');
   await page.click('[data-payview=reconcile]');
   await expect(page.locator('.pay-table tbody tr')).toHaveCount(2);
   await expect(page.locator('.pay-table tr.log-diff')).toHaveCount(1);

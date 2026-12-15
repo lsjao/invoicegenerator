@@ -6,27 +6,41 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'self' about: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Invoice Maker</title>
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+<link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/shell.css">
 </head>
 <body>
 
-<header class="topbar">
-  <div class="brand"><img src="assets/icon.svg" alt="" width="24" height="24">Invoice Maker</div>
-  <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="create">Create</button>
-    <button class="tab" data-tab="queue">Queue <b class="badge" id="queueCount">0</b></button>
-    <button class="tab" data-tab="subs">Subcontractors</button>
-    <button class="tab" data-tab="props">Properties</button>
-    <button class="tab" data-tab="sheet">Weekly Sheet</button>
-    <button class="tab" data-tab="pay">Pay</button>
-    <button class="tab" data-tab="timesheet">Timesheet</button>
-    <button class="tab" data-tab="dash">Dashboard</button>
-    <button class="tab" data-tab="settings">Settings</button>
+<div class="app">
+<div class="mbar">
+  <button type="button" class="mbar-menu" id="menuBtn" aria-label="Menu" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <img src="assets/abacus-mark.png" alt="" width="22" height="26"><b id="mbarTitle">Week</b>
+</div>
+<aside class="rail" id="rail">
+  <div class="brand"><img src="assets/abacus-white.png" alt="Abacus Property Construct" width="104" height="100"><span class="brand-name">Invoice Maker</span></div>
+  <nav class="tabs" id="tabs" aria-label="Main">
+    <button class="tab active" data-tab="create"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h9"/><path d="M17.5 14.5v6M14.5 17.5h6"/></svg><span>Week</span></button>
+    <button class="tab" data-tab="queue"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg><span>Invoices</span><b class="badge" id="queueCount">0</b></button>
+    <button class="tab" data-tab="pay"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg><span>Pay</span></button>
+    <span class="rail-gap"></span>
+    <button class="tab" data-tab="subs"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.4 3 5.2"/></svg><span>People</span></button>
+    <button class="tab" data-tab="props"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10l8-6 8 6v10z"/><path d="M10 20v-6h4v6"/></svg><span>Properties</span></button>
+    <button class="tab" data-tab="timesheet" data-also="sheet"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14h2M13.5 14h2M8.5 17h2"/></svg><span>Sheets</span></button>
+    <span class="rail-gap"></span>
+    <button class="tab" data-tab="dash"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Dashboard</span></button>
   </nav>
-  <button class="as-badge" id="autosaveBadge" hidden data-gosettings></button>
-  <button class="btn small ghost lock-btn" id="lockBtn" title="Lock now">Lock</button>
+  <div class="rail-foot">
+    <button class="tab" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg><span>Settings</span></button>
+    <button class="as-badge" id="autosaveBadge" hidden data-gosettings></button>
+    <button class="lock-btn" id="lockBtn" title="Lock now" type="button"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Lock</span></button>
+  </div>
+</aside>
+<div class="stage">
+<header class="page-head">
+  <h1 id="pageTitle">Week</h1>
+  <p class="page-sub" id="pageSub"></p>
 </header>
 
 <!-- ============ CREATE ============ -->
@@ -88,7 +102,7 @@ Third Person</pre>
               <li>Short names such as Andrej, Alex or Roma are matched to saved subcontractors, and the match is shown for checking.</li>
               <li>Rates, addresses and bank details come from the saved subcontractor. Add them in the text only for someone new.</li>
             </ul>
-            <h4>Daily log (from the site group)</h4>
+            <p class="fg-title">Daily log (from the site group)</p>
             <pre>Monday:
 19mr:
 - Anna
@@ -221,9 +235,9 @@ Peter 550£</pre>
 
 <!-- ============ QUEUE ============ -->
 <main class="view narrow" data-view="queue" hidden>
+  <div id="queueBand" class="band" aria-label="Invoice totals"></div>
   <div class="panel">
     <div class="queue-bar">
-      <h2>Queue</h2>
       <div class="row gap">
         <div class="seg" id="qStatus">
           <button data-v="all">All</button>
@@ -240,7 +254,7 @@ Peter 550£</pre>
     </div>
     <div id="dateCheck" class="notice" hidden></div>
     <ul class="queue" id="queueList"></ul>
-    <p class="muted empty" id="queueEmpty">No invoices yet. Make one in Create.</p>
+    <p class="muted empty" id="queueEmpty">No invoices yet. Make one in Week.</p>
     <div class="actions">
       <button class="btn ghost" id="archiveDone">Archive downloaded</button>
       <button class="btn danger ghost" id="delSel">Delete selected</button>
@@ -295,7 +309,7 @@ Peter 550£</pre>
 <main class="view wide-view" data-view="sheet" hidden>
   <div class="panel">
     <div class="queue-bar">
-      <h2>Weekly Sheet</h2>
+      <div class="seg sheet-seg" role="tablist" aria-label="Sheets"><button type="button" data-tab="timesheet" class="tab-link">Timesheet</button><button type="button" data-tab="sheet" class="tab-link active">Weekly sheet</button></div>
       <div class="row gap">
         <select id="shPeriod" aria-label="Period"><option value="4">Last 4 weeks</option><option value="8">Last 8 weeks</option><option value="13">Last 13 weeks</option><option value="26">Last 26 weeks</option><option value="all">All weeks</option></select>
         <label class="check"><input type="checkbox" id="shPast" checked> Include past records</label>
@@ -309,9 +323,9 @@ Peter 550£</pre>
 </main>
 
 <main class="view wide-view" data-view="pay" hidden>
+  <div id="payBand" class="band" aria-label="This week's payments"></div>
   <div class="panel">
     <div class="queue-bar">
-      <h2>Pay</h2>
       <div class="seg" id="payViews" role="tablist" aria-label="Table">
         <button type="button" data-payview="topay" class="active">To pay</button>
         <button type="button" data-payview="rows">Invoice rows</button>
@@ -341,7 +355,7 @@ Peter 550£</pre>
 <main class="view wide-view" data-view="timesheet" hidden>
   <div class="panel">
     <div class="cal-head">
-      <h3>Week</h3>
+      <div class="seg sheet-seg" role="tablist" aria-label="Sheets"><button type="button" data-tab="timesheet" class="tab-link active">Timesheet</button><button type="button" data-tab="sheet" class="tab-link">Weekly sheet</button></div>
       <div class="weeknav ts-nav">
         <button type="button" class="btn small ghost" id="tsPrev" aria-label="Previous week">‹</button>
         <div class="wk-label"><b id="tsTitle"></b></div>
@@ -425,6 +439,8 @@ Peter 550£</pre>
     <div id="setBody"></div>
   </div>
 </main>
+</div><!-- /stage -->
+</div><!-- /app -->
 
 <datalist id="dl-subs"></datalist>
 <datalist id="dl-sites"></datalist>

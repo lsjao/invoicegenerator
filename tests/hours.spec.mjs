@@ -55,7 +55,7 @@ test('labour lines are in hours at an hourly price', async () => {
 });
 
 test('quick paste by person gives hours, price per hour and the same total', async () => {
-  await page.click('[data-tab=create]');
+  await page.click('.rail [data-tab=create]');
   await page.click('[data-mode=paste]');
   await page.fill('#pasteBox', `For the week of November 30, 2026:\n\nAndrei Gogoi\n4 x 38WS (Monday 30/11/26, Tuesday 01/12/26, Wednesday 02/12/26, Thursday 03/12/26)`);
   await page.click('#extractBtn');
@@ -97,7 +97,7 @@ test('invoice preview shows hours and price per hour; queue numbering and duplic
   expect(added.qty).toEqual([8, 8, 8, 8]);
   expect(added.price).toEqual([16.25, 16.25, 16.25, 16.25]);
   // same days again: duplicate dialog offers the choices, nothing is added until chosen
-  await page.click('[data-tab=create]');
+  await page.click('.rail [data-tab=create]');
   await page.click('#newInvoice'); if (await page.locator('#askOk').isVisible()) await page.click('#askOk');
   await page.click('[data-mode=paste]');
   await page.fill('#pasteBox', text);
@@ -112,12 +112,13 @@ test('invoice preview shows hours and price per hour; queue numbering and duplic
 
 test('every tab draws without errors and shows hours and decimal days', async () => {
   mkdirSync('test-results/screens', { recursive: true });
-  for (const tab of ['create', 'queue', 'subs', 'props', 'sheet', 'timesheet', 'dash', 'settings']) {
-    await page.click(`[data-tab=${tab}]`);
+  for (const tab of ['create', 'queue', 'pay', 'subs', 'props', 'timesheet', 'sheet', 'dash', 'settings']) {
+    // Timesheet and Weekly sheet share one rail item ("Sheets"); each has a switch at the top of its view
+    if (tab === 'sheet') await page.click('.tab-link[data-tab=sheet]:visible'); else await page.click(`.rail [data-tab=${tab}]`);
     await page.waitForTimeout(250);
     await page.screenshot({ path: `test-results/screens/${tab}.png`, fullPage: false });
   }
-  await page.click('[data-tab=timesheet]');
+  await page.click('.rail [data-tab=timesheet]');
   // Roman's INV-0146 week: 0.25+0.375+0.875+0.125+0.5+0.125 days = 2.25 days; chips show hours for part days
   await page.click('#tsPrev'); await page.click('#tsPrev');   // the week of 29 Nov
   await expect(page.locator('#tsWeek')).toContainText('122GR 2h');

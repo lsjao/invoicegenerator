@@ -25,7 +25,7 @@ Weekly batch from pasted text. Saved subcontractors and properties fill in rates
 Quick paste (by person or daily roster), form entry, past-record import, queue with PDF and ZIP download, subcontractors, properties, Weekly Sheet, Timesheet, Dashboard, encrypted setup export and import. Must keep working as static files. All features stay.
 
 ## Brand Commitments
-Dark green and gold from the pound-coin logo. Inter typeface. The invoice PDF design (green header, gold rule) is fixed and must not change.
+Abacus Property Group palette (dark green #1A3920, gold #C8B21B, dark neutral #37312B, greys) and the Abacus logos. Inter typeface. The invoice PDF design (green header, gold rule) is fixed and must not change.
 
 ## Product Principles
 - Paste first: the fastest path from messy text to correct invoices.

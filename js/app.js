@@ -187,9 +187,28 @@
 
   /* ---------- Tabs & steps ---------- */
   let currentTab = 'create';
+  // Page title and one plain line under it, per view
+  const PAGES = {
+    create: ['Week', 'Paste the site log, check it against the summary, then make the invoices.'],
+    queue: ['Invoices', 'Everything made so far. Download, mark paid or fix.'],
+    pay: ['Pay', 'What is paid at the end of Friday.'],
+    subs: ['People', 'Subcontractors, their rates and bank details.'],
+    props: ['Properties', 'Where the work happens, and what it costs.'],
+    sheet: ['Weekly sheet', 'Who worked where, each day, with the invoice for each row.'],
+    timesheet: ['Timesheet', 'Days worked by each person.'],
+    dash: ['Dashboard', 'Spend, days and payments over time.'],
+    settings: ['Settings', 'Clients, rates, numbering, password and backup.']
+  };
+  function closeMenu() { $('#rail').classList.remove('open'); document.body.classList.remove('nav-open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
+  $('#menuBtn').addEventListener('click', () => { const on = $('#rail').classList.toggle('open'); document.body.classList.toggle('nav-open', on); $('#menuBtn').setAttribute('aria-expanded', on); });
+  document.addEventListener('click', e => { if (e.target === document.body && document.body.classList.contains('nav-open')) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
   function showTab(name) {
     currentTab = name;
-    $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    $$('.rail .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name || (b.dataset.also || '').split(' ').includes(name)));
+    $$('.tab-link').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    const pg = PAGES[name]; if (pg) { $('#pageTitle').textContent = pg[0]; $('#pageSub').textContent = pg[1]; $('#mbarTitle').textContent = pg[0]; document.title = pg[0] + ' · Invoice Maker'; }
+    closeMenu();
     $$('.view').forEach(v => (v.hidden = v.dataset.view !== name));
     if (name === 'queue') renderQueue();
     if (name === 'subs') renderSubs();
@@ -202,7 +221,7 @@
     if (name === 'create') renderPreview();
     try { sessionStorage.setItem('im.tab', name); } catch (e) {}
   }
-  $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $$('.tab, .tab-link').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
   function showStep(name) {
     $$('.step').forEach(b => b.classList.toggle('active', b.dataset.step === name));
@@ -535,8 +554,8 @@
     const cls = { match: 'ok', differs: 'bad', logonly: 'bad', summaryonly: 'bad', nosummary: '' };
     const rows = r.compare.map(c => `<tr class="${c.status === 'match' || c.status === 'nosummary' ? '' : 'log-diff'}">
       <th scope="row"><b>${esc(c.person)}</b>${(r.matches.find(m => m.name === c.person) || {}).how === 'new' ? '<span class="cell-sub">not a saved person</span>' : ''}${c.notes.map(n => `<span class="cell-sub log-note">${esc(n)}</span>`).join('')}</th>
-      <td class="r">${c.summaryHours == null ? '<span class="muted">–</span>' : `<b>${d(c.summaryHours)}</b> days<span class="cell-sub">${hh(c.summaryHours)}</span>`}</td>
-      <td class="r"><b>${d(c.logHours)}</b> days<span class="cell-sub">${hh(c.logHours)}${c.missing ? ` · ${hh(c.missing)} missing` : ''}</span><span class="cell-sub log-days">${c.perDay.map(x => `<span class="${x.hours === Hours.PER_DAY ? '' : 'part'}" title="${esc(shortDate(x.date))}">${dayShort(x.day)} ${Hours.trim(x.hours)}</span>`).join(' ')}</span></td>
+      <td class="r">${c.summaryHours == null ? '<span class="muted">–</span>' : `<b>${d(c.summaryHours)}</b> ${d(c.summaryHours) === '1' ? 'day' : 'days'}<span class="cell-sub">${hh(c.summaryHours)}</span>`}</td>
+      <td class="r"><b>${d(c.logHours)}</b> ${d(c.logHours) === '1' ? 'day' : 'days'}<span class="cell-sub">${hh(c.logHours)}${c.missing ? ` · ${hh(c.missing)} missing` : ''}</span><span class="cell-sub log-days">${c.perDay.map(x => `<span class="${x.hours === Hours.PER_DAY ? '' : 'part'}" title="${esc(shortDate(x.date))}">${dayShort(x.day)} ${Hours.trim(x.hours)}</span>`).join(' ')}</span></td>
       <td class="r">${c.logPay == null ? '<span class="muted">–</span>' : gbp(c.logPay)}</td>
       <td class="r">${c.diffHours == null ? '<span class="muted">–</span>' : c.diffHours === 0 ? '<span class="tag-state ok">Agrees</span>' : `<span class="tag-state ${cls[c.status]}">${signed(c.diffHours, x => d(x) + ' d')}</span>${c.diffPay ? `<span class="cell-sub">${gbp(c.diffPay)}</span>` : ''}`}${c.status === 'logonly' || c.status === 'summaryonly' ? `<span class="tag-state bad">${c.status === 'logonly' ? 'Not in summary' : 'Not in log'}</span>` : ''}</td>
       </tr>`).join('');
@@ -1210,8 +1229,22 @@
     saveNow(); renderQueue(); refreshViews(); toast(`${list.length} invoice${list.length === 1 ? '' : 's'} corrected`);
   });
   $('#dateCheck').addEventListener('click', e => { const b = e.target.closest('[data-act="edit"]'); if (b) { const inv = db.invoices.find(i => i.id === b.closest('li').dataset.id); if (inv) loadForEdit(inv); } });
+  // Totals across the top of Invoices: what is unpaid, the oldest one, and what was paid in the last 30 days
+  function renderQueueBand() {
+    const live = db.invoices.filter(i => !i.legacy), today = todayISO();
+    const unpaid = live.filter(i => !i.paid), owed = unpaid.reduce((s, i) => s + totals(i).total, 0);
+    const oldest = unpaid.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+    const ago = oldest ? Math.max(0, Math.round((Date.parse(today) - Date.parse(oldest.date)) / 864e5)) : 0;
+    const cutoff = P.addDays(today, -30), paid = live.filter(i => i.paid && (i.paidDate || i.date) >= cutoff);
+    const paidSum = paid.reduce((s, i) => s + totals(i).total, 0);
+    $('#queueBand').innerHTML = live.length ? `
+      <div class="band-item lead"><small>Unpaid</small><b>${gbp(owed)}</b><span>${unpaid.length} invoice${unpaid.length === 1 ? '' : 's'}</span></div>
+      <div class="band-item"><small>Oldest unpaid</small><b>${oldest ? ago + '<em>day' + (ago === 1 ? '' : 's') + '</em>' : '–'}</b><span>${oldest ? esc(oldest.number) + ' · ' + esc(canonSub(oldest.from.name)) : 'Nothing outstanding'}</span></div>
+      <div class="band-item"><small>Paid in the last 30 days</small><b>${gbp(paidSum)}</b><span>${paid.length} invoice${paid.length === 1 ? '' : 's'}</span></div>` : '';
+  }
   function renderQueue() {
     const items = queueItems();
+    renderQueueBand();
     $('#queueEmpty').hidden = items.length > 0;
     renderDateCheck();
     const runs = {}; db.invoices.filter(i => !i.legacy && i.batch).forEach(i => { (runs[i.batch] = runs[i.batch] || []).push(i); });
@@ -1239,7 +1272,7 @@
     $('#selectAll').checked = items.length > 0 && items.every(i => i.selected);
     const qs = db.settings.qStatus || 'all'; $$('#qStatus button').forEach(b => b.classList.toggle('active', b.dataset.v === qs));
     const owed = db.invoices.filter(i => !i.paid);
-    $('#queueEmpty').textContent = db.invoices.length ? 'Nothing matches this view.' : 'No invoices yet. Make one in Create.';
+    $('#queueEmpty').textContent = db.invoices.length ? 'Nothing matches this view.' : 'No invoices yet. Make one in Week.';
     $('#markSelPaid').disabled = !items.some(i => i.selected && !i.paid);
     $('#delSel').disabled = !items.some(i => i.selected);
     $('#queueCount').title = `${owed.length} unpaid`;

@@ -51,7 +51,7 @@ ${C.first} - 2 days`;
 
 test('a pasted daily log shows the comparison table before anything is created', async () => {
   const before = await page.evaluate(() => window.IM.db.invoices.length);
-  await page.click('[data-tab=create]'); await page.click('[data-mode=paste]');
+  await page.click('.rail [data-tab=create]'); await page.click('[data-mode=paste]');
   await page.fill('#pasteBox', logText());
   await page.click('#extractBtn');
   const table = page.locator('.log-table');

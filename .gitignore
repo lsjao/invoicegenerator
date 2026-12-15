@@ -10,3 +10,9 @@ data/
 test-results/
 playwright-report/
 dist/
+
+# Impeccable working material (reference images are the original designers work, not ours)
+.impeccable/reference/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/build/
