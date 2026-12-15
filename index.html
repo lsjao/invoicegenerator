@@ -405,44 +405,48 @@ Peter 550£</pre>
 </main>
 
 <main class="view wide-view" data-view="dash" hidden>
-  <div class="filters panel">
-    <label>Period<select id="fPeriod">
+  <div class="dash-filters" role="group" aria-label="Filters">
+    <select id="fPeriod" aria-label="Period">
       <option value="all">All time</option>
       <option value="month">This month</option>
       <option value="lastmonth">Last month</option>
       <option value="3m">Last 3 months</option>
       <option value="year">This year</option>
       <option value="custom">Custom</option>
-    </select></label>
+    </select>
     <label class="f-custom">From<input type="date" id="fFrom"></label>
     <label class="f-custom">To<input type="date" id="fTo"></label>
-    <label>Subcontractor<select id="fSub"></select></label>
-    <label>Property / site<select id="fSite"></select></label>
-    <label>Show<select id="fKind"><option value="">Invoices and past records</option><option value="current">Numbered invoices only</option><option value="past">Past records only</option></select></label>
-    <label>Payment<select id="fStatus"><option value="">Paid and unpaid</option><option value="unpaid">Unpaid only</option><option value="paid">Paid only</option></select></label>
-    <button class="btn ghost" id="exportCsv">Export CSV</button>
-    <button class="btn primary" id="exportAll">Setup file</button>
+    <select id="fSub" aria-label="Subcontractor"></select>
+    <select id="fSite" aria-label="Property"></select>
+    <select id="fKind" aria-label="Show"><option value="">All records</option><option value="current">Invoices only</option><option value="past">Past records only</option></select>
+    <select id="fStatus" aria-label="Payment"><option value="">All payments</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select>
+    <span class="grow"></span>
+    <button class="btn small ghost" id="exportCsv">Export CSV</button>
   </div>
-  <div class="kpis" id="kpis"></div>
+  <div class="band" id="kpis" aria-label="Totals"></div>
   <div class="dash-grid">
+    <div class="panel span3"><div class="cal-head"><h3>Invoiced per week</h3><span class="muted small" id="weekNote"></span></div><div id="chWeek" class="vbars"></div></div>
     <div class="panel span2" id="payPanel">
       <div class="cal-head"><h3>Waiting to be paid</h3><span class="muted small" id="payCount"></span></div>
       <div id="owedBySub" class="owed-chips"></div>
       <div class="table-wrap"><table class="data" id="payTable"></table></div>
+      <div class="dash-more"><button type="button" class="btn small ghost" id="payAll">Open Invoices</button></div>
     </div>
-    <div class="panel span2"><h3>Totals per week</h3><div id="chWeek" class="vbars"></div></div>
     <div class="panel"><h3>Per subcontractor</h3><div id="chSub" class="hbars"></div></div>
-    <div class="panel"><h3>Per property / site</h3><div id="chSite" class="hbars"></div></div>
+    <div class="panel"><h3>Per property</h3><div id="chSite" class="hbars"></div></div>
     <div class="panel span2">
-      <div class="cal-head"><h3 id="calTitle">Calendar</h3>
-        <div class="row gap"><button class="btn small ghost" id="calPrev">‹</button><button class="btn small ghost" id="calToday">Today</button><button class="btn small ghost" id="calNext">›</button></div>
+      <div class="cal-head">
+        <div class="seg" id="dashTabs" role="tablist" aria-label="Detail"><button type="button" data-dt="cal" class="active">Calendar</button><button type="button" data-dt="lines">Line detail</button></div>
+        <span class="muted small" id="lineCount"></span>
       </div>
-      <div id="calendar" class="calendar"></div>
-      <div id="calDay" class="cal-day"></div>
-    </div>
-    <div class="panel span2">
-      <div class="cal-head"><h3>Line detail</h3><span class="muted small" id="lineCount"></span></div>
-      <div class="table-wrap"><table class="data" id="lineTable"></table></div>
+      <div id="dtCal">
+        <div class="cal-head"><h3 id="calTitle">Calendar</h3>
+          <div class="row gap"><button class="btn small ghost" id="calPrev">‹</button><button class="btn small ghost" id="calToday">Today</button><button class="btn small ghost" id="calNext">›</button></div>
+        </div>
+        <div id="calendar" class="calendar"></div>
+        <div id="calDay" class="cal-day"></div>
+      </div>
+      <div id="dtLines" hidden><div class="table-wrap"><table class="data" id="lineTable"></table></div></div>
     </div>
   </div>
 </main>

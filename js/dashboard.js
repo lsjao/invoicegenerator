@@ -34,8 +34,19 @@ window.initDashboard = function () {
     return ['0000', '9999'];
   }
 
-  function filtered() {
-    const [a, b] = range(), sub = $('#fSub').value, site = $('#fSite').value, st = $('#fStatus').value, kind = $('#fKind').value;
+  // the period before the one shown, for comparison; null for All time
+  function prevRange() {
+    const p = $('#fPeriod').value, now = new Date(), [a, b] = range();
+    const addM = (iso0, n) => { const x = new Date(iso0 + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); return x.toISOString().slice(0, 10); };
+    if (p === 'month') return { r: [iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))], label: 'vs last month' };
+    if (p === 'lastmonth') return { r: [iso(new Date(now.getFullYear(), now.getMonth() - 2, 1)), iso(new Date(now.getFullYear(), now.getMonth() - 1, 0))], label: 'vs the month before' };
+    if (p === '3m') return { r: [addM(a, -3), P.addDays(a, -1)], label: 'vs the 3 months before' };
+    if (p === 'year') return { r: [`${now.getFullYear() - 1}-01-01`, `${now.getFullYear() - 1}-12-31`], label: 'vs last year' };
+    if (p === 'custom' && a !== '0000' && b !== '9999') { const len = Math.round((new Date(b) - new Date(a)) / 864e5) + 1; return { r: [P.addDays(a, -len), P.addDays(a, -1)], label: 'vs the period before' }; }
+    return null;
+  }
+  function filtered(span) {
+    const [a, b] = span || range(), sub = $('#fSub').value, site = $('#fSite').value, st = $('#fStatus').value, kind = $('#fKind').value;
     return allRows().filter(r => r.date >= a && r.date <= b && (!sub || r.sub === sub) && (!site || r.site === site) && (!st || (st === 'paid') === !!r.inv.paid) && (!kind || (kind === 'past') === !!r.inv.legacy));
   }
 
@@ -47,7 +58,7 @@ window.initDashboard = function () {
       if (opts.includes(v)) sel.value = v;
     };
     keep($('#fSub'), [...new Set(rows.map(r => r.sub))].sort(), 'subcontractors');
-    keep($('#fSite'), [...new Set(rows.map(r => r.site))].sort(), 'sites');
+    keep($('#fSite'), [...new Set(rows.map(r => r.site))].sort(), 'properties');
   }
 
   const group = (rows, key) => {
@@ -62,24 +73,23 @@ window.initDashboard = function () {
   };
   const siteName = code => { const x = db.sites.find(s => s.code === code); return x ? [x.name, x.area].filter(Boolean).join(', ') : ''; };
 
+  const sum = rows => rows.reduce((a, r) => ({ gross: a.gross + r.gross, days: a.days + r.days, dayNet: a.dayNet + (r.days ? r.net : 0), paid: a.paid + (r.inv.paid ? r.gross : 0) }), { gross: 0, days: 0, dayNet: 0, paid: 0 });
+  const vs = (now, before, label) => {
+    if (before == null || !label) return '';
+    const diff = now - before, pct = before ? Math.round(Math.abs(diff) / before * 100) : null;
+    if (!diff) return `the same ${label}`;
+    return `${diff > 0 ? '+' : '−'}${gbp(Math.abs(diff))}${pct != null ? ` (${pct}%)` : ''} ${label}`;
+  };
   function kpis(rows) {
-    const t = rows.reduce((a, r) => ({ gross: a.gross + r.gross, net: a.net + r.net, vat: a.vat + r.vat, days: a.days + r.days, dayNet: a.dayNet + (r.days ? r.net : 0), paid: a.paid + (r.inv.paid ? r.gross : 0) }), { gross: 0, net: 0, vat: 0, days: 0, dayNet: 0, paid: 0 });
+    const t = sum(rows), pr = prevRange(), pt = pr ? sum(filtered(pr.r)) : null;
     const invs = new Set(rows.map(r => r.inv.id)).size, subs = new Set(rows.map(r => r.sub)).size;
-    const sites = new Set(rows.map(r => r.site)).size;
-    // Calendar days with any dated work; whole-week lines have no dates, so they're noted separately
-    const workDays = new Set(rows.filter(r => !r.isWeek && r.it.date).map(r => r.it.date)).size;
-    const wkOnly = new Set(rows.filter(r => r.isWeek).map(r => r.date)).size;
-    $('#kpis').innerHTML = [
-      ['Total invoiced', '£' + money(t.gross)],
-      ['Paid', '£' + money(t.paid)],
-      ['Unpaid', '£' + money(t.gross - t.paid)],
-      ['VAT', t.vat ? '£' + money(t.vat) : 'None'],
-      ['Invoices', invs],
-      ['Days with work', workDays + (wkOnly ? `<small class="kpi-note">+ ${wkOnly} whole week${wkOnly > 1 ? 's' : ''}</small>` : '')],
-      ['Subcontractors', subs],
-      ['Sites', sites],
-      ['Avg per day', t.days ? '£' + money(t.dayNet / t.days) : '—']
-    ].map(([l, v]) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+    const unpaid = t.gross - t.paid, avg = t.days ? t.dayNet / t.days : null, pavg = pt && pt.days ? pt.dayNet / pt.days : null;
+    const item = (lead, label, value, sub) => `<div class="band-item${lead ? ' lead' : ''}"><small>${label}</small><b>${value}</b><span>${sub}</span></div>`;
+    $('#kpis').innerHTML =
+      item(true, 'Invoiced', '£' + money(t.gross), pr ? vs(t.gross, pt.gross, pr.label) : `${window.IM.pl(invs, 'invoice')} · ${window.IM.pl(subs, 'person').replace('persons', 'people')}`) +
+      item(false, 'Paid', '£' + money(t.paid), t.gross ? `${Math.round(t.paid / t.gross * 100)}% of what was invoiced` : '') +
+      item(false, 'Unpaid', '£' + money(unpaid), unpaid ? 'waiting to be paid' : 'nothing waiting') +
+      item(false, 'Average per day', avg == null ? '—' : '£' + money(avg), avg != null && pavg != null && pr ? vs(avg, pavg, pr.label) : (t.days ? `${Hours.trim(t.days)} days worked` : ''));
   }
 
   function weekChart(rows) {
@@ -97,17 +107,20 @@ window.initDashboard = function () {
       // Label every bar while they fit; with many weeks keep only the tallest and the latest
       const label = d.gross && (weeks.length <= 16 || d.gross === max || w === last) ? `<em>${gbp(d.gross).replace(/\.00$/, '')}</em>` : '';
       const tip = `w/c ${dm(w)} ${w.slice(0, 4)}\n${gbp(d.gross)}\n${Hours.trim(d.days)} days · ${window.IM.pl(d.subs.size, 'subcontractor')} · ${window.IM.pl(d.invs.size, 'invoice')}`;
-      return `<div class="vbar" data-tip="${esc(tip)}">${label}<i style="height:${d.gross ? Math.max(h, 1.5) : 0}%"></i></div>`;
+      return `<div class="vbar${w === last ? ' cur' : ''}" data-tip="${esc(tip)}">${label}<i style="height:${d.gross ? Math.max(h, 1.5) : 0}%"></i></div>`;
     }).join('');
+    el.scrollLeft = el.scrollWidth;   // start at the latest week
+    $('#weekNote').textContent = weeks.length > 1 ? `${weeks.length} weeks, latest in gold` : '';
     let axis = el.nextElementSibling;
     if (!axis || !axis.classList.contains('vaxis')) { axis = document.createElement('div'); axis.className = 'vaxis'; el.after(axis); }
     const every = Math.ceil(weeks.length / 14);
     axis.innerHTML = weeks.map((w, i) => `<span>${i % every === 0 ? dm(w) : ''}</span>`).join('');
   }
 
+  const expanded = {};          // which ranked lists show every row
   function hbarChart(el, rows, key, nameFn) {
     if (!rows.length) { el.innerHTML = '<div class="nodata">No data for this filter.</div>'; return; }
-    const g = [...group(rows, key).values()].sort((a, b) => b.gross - a.gross);
+    const all = [...group(rows, key).values()].sort((a, b) => b.gross - a.gross), g = expanded[el.id] ? all : all.slice(0, 8);
     const max = g[0].gross || 1;
     el.innerHTML = g.map(d => {
       const tip = `${d.key}${nameFn ? ' ' + nameFn(d.key) : ''}\n${gbp(d.gross)} (net ${gbp(d.net)})\n${Hours.trim(d.days)} days · ${window.IM.pl(d.invs.size, 'invoice')} · ${window.IM.pl(d.subs.size, 'subcontractor')}`;
@@ -115,7 +128,7 @@ window.initDashboard = function () {
         <div class="nm">${esc(d.key)}${nameFn && nameFn(d.key) ? ` <small>${esc(nameFn(d.key))}</small>` : ''}</div>
         <div class="track"><i style="width:${d.gross / max * 100}%"></i></div>
         <div class="val">${gbp(d.gross)}</div></div>`;
-    }).join('');
+    }).join('') + (all.length > 8 ? `<button type="button" class="btn small ghost hb-more" data-expand="${el.id}">${expanded[el.id] ? 'Show fewer' : 'Show all ' + all.length}</button>` : '');
   }
 
   function calendar(rows) {
@@ -172,9 +185,10 @@ window.initDashboard = function () {
     $('#payCount').textContent = owed.length ? `${window.IM.pl(owed.length, 'invoice')} · ${gbp(total)} to pay` : '';
     const bySub = {};
     owed.forEach(i => { const n = window.IM.canonSub(i.from.name); bySub[n] = (bySub[n] || 0) + H.totals(i).total; });
-    $('#owedBySub').innerHTML = Object.entries(bySub).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<span class="chip">${esc(n)} <b>${gbp(v)}</b></span>`).join('');
+    $('#payAll').textContent = owed.length > 6 ? `See all ${owed.length} in Invoices` : 'Open Invoices';
+    $('#owedBySub').innerHTML = Object.entries(bySub).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => `<span class="chip">${esc(n)} <b>${gbp(v)}</b></span>`).join('');
     $('#payTable').innerHTML = owed.length ? `<thead><tr><th>Invoice</th><th>Subcontractor</th><th>Invoice date</th><th class="r">Waiting</th><th class="r">Amount</th><th></th></tr></thead><tbody>` +
-      owed.map(i => {
+      owed.slice(0, 6).map(i => {
         const wait = Math.max(0, Math.round((today - new Date(i.date + 'T00:00:00Z')) / 864e5));
         return `<tr><td><a href="#" data-edit="${i.id}">${esc(i.number)}</a></td><td>${esc(i.from.name)}</td><td>${shortDate(i.date)}</td>
           <td class="r${wait > 14 ? ' late' : ''}">${wait} day${wait === 1 ? '' : 's'}</td><td class="r">${gbp(H.totals(i).total)}</td>
@@ -208,7 +222,15 @@ window.initDashboard = function () {
 
   ['#fPeriod', '#fFrom', '#fTo', '#fSub', '#fSite', '#fStatus', '#fKind'].forEach(s => $(s).addEventListener('change', () => { calMonth = null; render(); }));
   $('#exportCsv').addEventListener('click', csv);
-  $('#exportAll').addEventListener('click', () => window.IM.openExport());
+  $('#payAll').addEventListener('click', () => window.IM.showTab('queue'));
+  document.addEventListener('click', e => { const x = e.target.dataset && e.target.dataset.expand; if (x) { expanded[x] = !expanded[x]; render(); } });
+  // Calendar and line detail share one panel
+  $('#dashTabs').addEventListener('click', e => {
+    const v = e.target.dataset.dt; if (!v) return;
+    document.querySelectorAll('#dashTabs button').forEach(b => b.classList.toggle('active', b.dataset.dt === v));
+    $('#dtCal').hidden = v !== 'cal'; $('#dtLines').hidden = v !== 'lines'; $('#lineCount').hidden = v !== 'lines';
+  });
+  $('#lineCount').hidden = true;
   const shift = n => { const [y, m] = calMonth.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); calMonth = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; calendar(filtered()); };
   $('#calPrev').addEventListener('click', () => shift(-1));
   $('#calNext').addEventListener('click', () => shift(1));
