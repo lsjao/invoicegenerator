@@ -87,6 +87,24 @@ Third Person</pre>
               <li>Short names such as Andrej, Alex or Roma are matched to saved subcontractors, and the match is shown for checking.</li>
               <li>Rates, addresses and bank details come from the saved subcontractor. Add them in the text only for someone new.</li>
             </ul>
+            <h4>Daily log (from the site group)</h4>
+            <pre>Monday:
+19mr:
+- Anna
+- Peter 2h
+Tuesday:
+38ws:
+- Anna (left 15.30)
+- Peter -1h
+
+Anna - 2 days
+Peter - 1 day +2h
+Peter 550£</pre>
+            <ul>
+              <li>Weekday headings, property headings, then <code>- Name</code> (a name alone is a full day, 8 hours), <code>Name 4h</code> for part days and <code>Name -1h</code> for a missing hour (£20 off). Notes in brackets are kept.</li>
+              <li>Summary lines such as <code>Anna - 2 days</code> or <code>Peter - 1 day +2h</code>, and fixed amounts such as <code>Peter 550£</code>, are read too.</li>
+              <li>Before anything is created you get a table comparing the log with the summary, so differences show first. Set the week commencing date above the table if the log has no date.</li>
+            </ul>
           </div>
         </details>
       </div>
@@ -534,6 +552,7 @@ Third Person</pre>
 <script src="js/hours.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/parser.js"></script>
+<script src="js/logparser.js"></script>
 <script src="js/app.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/timesheet.js"></script>

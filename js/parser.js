@@ -82,6 +82,8 @@
     return { dates, days };
   }
 
+  const WORK_START = /^(?:-?\d+(?:\.\d+)?\s*(?:h(?:rs?|ours?)?)?|£\s*\d[\d,.]*)\s*(?:x|×|\*)/i;
+  const LUMP_LINE = /^£\s*(\d[\d,]*(?:\.\d+)?)\s*(?:(?:x|×|\*)\s*([A-Za-z0-9][A-Za-z0-9 .'-]*?))?\s*(?:\((.*)\))?\s*$/i;
   function parse(text, db) {
     const out = { from: {}, to: null, items: [], found: [], warnings: [] };
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -240,13 +242,22 @@
       // "1 x 19MR (skirtings) (Monday 02/11/26)": the last bracket holds the days, earlier ones are notes on the work
       let l = l0, note = '';
       const groups = [...l0.matchAll(/\(([^()]*)\)/g)];
-      if (/^\d+(?:\.\d+)?\s*(?:x|×|\*)/i.test(l0) && groups.length > 1) {
+      if (WORK_START.test(l0) && groups.length > 1) {
         note = groups.slice(0, -1).map(g => g[1].trim()).filter(Boolean).join(', ');
         l = l0.replace(/\s*\([^()]*\)(?=\s*\()/g, '');
       }
-      const qm = l.match(/^(\d+(?:\.\d+)?)\s*(?:x|×|\*)\s*([A-Za-z0-9][A-Za-z0-9 .'-]*?)\s*(?:\((.*)\))?\s*$/i);
+      const lm0 = l.match(LUMP_LINE);
+      if (lm0 && !/(?:mon|tue|wed|thu|fri|sat|sun)|\d{1,2}[\/.]\d{1,2}/i.test(lm0[3] || '')) {   // a dated amount goes on to the day-list branch below
+        used.add(i);
+        const note = lm0[3] ? lm0[3].trim() : '';
+        entries.push({ wholeWeek: true, day: 0, date: null, site: lm0[2] ? (/^\d{1,3}\s[A-Za-z]{1,5}$/.test(lm0[2].trim()) ? lm0[2].replace(/\s+/g, '').toUpperCase() : lm0[2].trim()) : '', lump: true, amount: +lm0[1].replace(/,/g, ''), label: note || 'Fixed amount', named: true });
+        return;
+      }
+      const qm = l.match(/^(£\s*)?(-?\d+(?:\.\d+)?)\s*(h(?:rs?|ours?)?)?\s*(?:x|×|\*)\s*([A-Za-z0-9][A-Za-z0-9 .'-]*?)\s*(?:\((.*)\))?\s*$/i);
       if (!qm) return;
-      const qty = +qm[1], site = /^\d{1,3}\s[A-Za-z]{1,5}$/.test(qm[2].trim()) ? qm[2].replace(/\s+/g, '').toUpperCase() : qm[2].trim();   // "122 gr" is 122GR
+      const money = !!qm[1], inHours = !!qm[3], neg = +qm[2] < 0;
+      qm.splice(1, 3, qm[2], qm[4], qm[5]);   // back to: [1] number, [2] property, [3] days or notes
+      const qty = Math.abs(+qm[1]), site = /^\d{1,3}\s[A-Za-z]{1,5}$/.test(qm[2].trim()) ? qm[2].replace(/\s+/g, '').toUpperCase() : qm[2].trim();   // "122 gr" is 122GR
       const parts = (qm[3] || '').split(/[,;]|\band\b|&/i).map(x => x.trim()).filter(Boolean);
       const days = parts.map(p => {
         const d = parseDate(p), dn = p.match(new RegExp('\\b' + DAY + '\\b', 'i'));
@@ -256,9 +267,12 @@
       }).filter(x => x.day != null);
       used.add(i);
       if (days.length) {
-        if (days.length !== qty) out.warnings.push(`${site}: says ${qty} day${qty === 1 ? '' : 's'} but lists ${days.length}`);
-        days.forEach(x => entries.push({ day: x.day, date: x.date, site, qty: 1, price: null, label: note ? `Labour (${note})` : 'Labour', named: true }));
-      } else entries.push({ wholeWeek: true, day: 0, date: null, site, qty, price: null, label: note ? `Labour (${note})` : 'Labour', named: true });
+        if (!inHours && !money && days.length !== qty) out.warnings.push(`${site}: says ${qty} day${qty === 1 ? '' : 's'} but lists ${days.length}`);
+        days.forEach(x => entries.push(money ? { day: x.day, date: x.date, site, lump: true, amount: qty, label: note || 'Fixed amount', named: true }
+          : neg ? { day: x.day, date: x.date, site, missing: true, hours: qty, label: note ? `Missing hours (${note})` : 'Missing hours', named: true }
+          : { day: x.day, date: x.date, site, qty: inHours ? null : 1, hours: inHours ? qty : null, price: null, label: note ? `Labour (${note})` : 'Labour', named: true }));
+      } else if (money) entries.push({ wholeWeek: true, day: 0, date: null, site, lump: true, amount: qty, label: note || 'Fixed amount', named: true });
+      else entries.push({ wholeWeek: true, day: 0, date: null, site, qty: inHours ? null : qty, hours: inHours ? qty : null, price: null, label: note ? `Labour (${note})` : 'Labour', named: true });
     });
     lines.forEach((l, i) => {
       if (used.has(i) || !isWork(l) || SKIP_DAY.test(l)) return;
@@ -305,16 +319,18 @@
       if (!wc) { const dated = entries.find(e => e.date); if (dated) wc = mondayOf(dated.date); }
       if (wc && !out.weekStart) out.weekStart = wc;
       out.items = entries.map(e => ({
-        date: e.wholeWeek ? '' : e.date || (wc ? addDays(wc, e.day) : ''),
-        ...(e.wholeWeek && wc ? { week: wc } : {}),
-        // Lines are in hours: a day is 8 hours and the price is per hour (a day rate / 8)
-        site: e.site, label: e.label, qty: e.qty * Hours.PER_DAY,
-        price: Hours.hourly(e.price != null ? e.price : out.rate), vat: 'none'
+        date: e.lump && !e.date ? '' : e.wholeWeek && !e.lump ? '' : e.date || (wc ? addDays(wc, e.day) : ''),
+        ...(e.wholeWeek && !e.lump && wc ? { week: wc } : {}),
+        ...(e.lump ? { lump: true } : {}), ...(e.missing ? { missing: true } : {}),
+        // Lines are in hours: a day is 8 hours and the price is per hour (a day rate / 8).
+        // A fixed amount is a lump sum; missing hours are taken off at a set price per hour.
+        site: e.site, label: e.label, qty: e.lump ? 1 : e.hours != null ? e.hours : e.qty * Hours.PER_DAY,
+        price: e.lump ? e.amount : e.missing ? -Hours.MISSING_RATE : Hours.hourly(e.price != null ? e.price : out.rate), vat: 'none'
       }));
       if (!out.paid && entries.some(e => e.named)) {
         const adv = findAdvance(text);
         out.items.forEach(it => {
-          if (!it.date) return;
+          if (!it.date || it.lump || it.missing) return;
           const dow = new Date(it.date + 'T00:00:00Z').getUTCDay();
           if (adv.dates.has(it.date) || adv.days.has(dow === 0 ? 6 : dow - 1) || /^paid\b/i.test(it.label || '')) { it.price = 0; it.label = 'Paid in advance'; it.advance = true; out.warnings.push(`${shortDay(it.date)} kept as paid in advance (£0)`); }
         });
@@ -323,7 +339,7 @@
       if (out.weekStart) out.items.forEach(it => { if (it.date && (it.date < out.weekStart || it.date > addDays(out.weekStart, 6))) out.warnings.push(`${shortDay(it.date)} is outside the week of ${shortDay(out.weekStart)}`); });
       if (!wc && entries.some(e => !e.date)) out.warnings.push('No dates or week given for some days');
       const seen = new Set();
-      out.items.forEach(it => { if (!it.date) return; const k = it.date + it.site; if (seen.has(k)) out.warnings.push(`${shortDay(it.date)} at ${it.site} is listed twice`); seen.add(k); });
+      out.items.forEach(it => { if (!it.date || it.lump || it.missing) return; const k = it.date + it.site; if (seen.has(k)) out.warnings.push(`${shortDay(it.date)} at ${it.site} is listed twice`); seen.add(k); });
     }
     if (defaultSite) out.site = defaultSite;
     // Unclear text with a single amount and only bare dates: one line for the amount, dated by the first date
@@ -374,7 +390,7 @@
     return /^[A-Za-z][A-Za-z'.\-]+(?:\s+[A-Za-z][A-Za-z'.\-]+){1,3}$/.test(first) && !NOT_NAME.test(first) &&
       !new RegExp('\\b' + DAY + '\\b', 'i').test(first);
   }
-  const WORK_LINE = /^\d+(?:\.\d+)?\s*[x×]\s*\S/i;
+  const WORK_LINE = /^(?:-?\d+(?:\.\d+)?\s*(?:h(?:rs?|ours?)?)?\s*[x×]\s*\S|£\s*\d[\d,.]*(?:\s*[x×]\s*\S|\s*\(.*|\s*)$)/i;
   function splitBatch(text, db) {
     const header = [], segs = [], matches = [];
     const all = text.split(/\r?\n/).map(r => r.trim());
@@ -465,9 +481,8 @@
     if (names.length > 1) return { name: String(written).trim(), how: 'ambiguous', options: names };
     return { name: String(written).trim(), how: 'new' };
   }
-  function parseRoster(text, db) {
-    const lines = String(text).split(/\r?\n/).map(l => l.trim());
-    // week header: "for the week of october 19 [2026]"
+  // "for the week of october 19 [2026]" -> that week's Monday (a Sunday starts the week), or null
+  function findWeek(text) {
     const today = new Date();
     let monday = null;
     const hm = String(text).match(new RegExp('week\\s+(?:of|commencing|starting|beginning)\\s+(?:' + MON + '\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})(?:st|nd|rd|th)?\\s+(' + MON + '))(?:,?\\s+(\\d{4}))?', 'i'));
@@ -486,6 +501,12 @@
         if (monday) monday = new Date(monday + 'T00:00:00Z').getUTCDay() === 0 ? addDays(monday, 1) : mondayOf(monday);
       }
     }
+    return monday;
+  }
+  function parseRoster(text, db) {
+    const lines = String(text).split(/\r?\n/).map(l => l.trim());
+    const today = new Date();
+    let monday = findWeek(text);
     if (!monday) monday = mondayOf(today.toISOString().slice(0, 10));
     const people = {}, order = [], matches = {};
     let day = null, site = '';
@@ -608,5 +629,5 @@
     return sure > 0 && sure >= (rows.length + skipped.length) * 0.6;
   }
 
-  window.InvoiceParser = { parseRoster, looksLikeRoster, parse, splitBatch, resolveSite, parsePastRecords, looksLikePast, lev, parseDate, mondayOf, addDays };
+  window.InvoiceParser = { parseRoster, looksLikeRoster, findWeek, matchPerson, parse, splitBatch, resolveSite, parsePastRecords, looksLikePast, lev, parseDate, mondayOf, addDays };
 })();

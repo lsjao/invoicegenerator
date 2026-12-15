@@ -260,3 +260,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .pay-btn.unpaid { background: var(--surface); border-color: var(--line-strong); color: var(--ink); box-shadow: none; }
 .pay-btn.unpaid:hover { background: var(--accent-tint); border-color: #CFDDCB; }
 .pill.paid.pay-btn { background: var(--accent-tint); color: var(--accent); border-color: #CFDDCB; }
+
+/* Daily log check */
+.log-week { align-items: center; margin: 4px 0 10px; }
+.log-week label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.log-table td, .log-table th { vertical-align: top; }
+table.data.log-table tbody tr.log-diff > th, table.data.log-table tbody tr.log-diff > td { background: var(--danger-tint) !important; }
+table.data.log-table tbody th { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; text-align: left; color: var(--text); background: var(--surface); }
+.log-table .log-days { text-align: right; }
+.log-table .log-note { font-size: 12px; max-width: 26ch; white-space: normal; }
+.log-week label { white-space: nowrap; }
+.log-table .cell-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-2, #5b6b60); font-variant-numeric: tabular-nums; }
+.log-days { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log-days span { display: inline-block; margin-right: 8px; font-size: 12.5px; color: var(--text-2, #5b6b60); }
+.log-days span.part { color: var(--danger); font-weight: 600; }

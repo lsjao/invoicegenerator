@@ -436,11 +436,14 @@
   }
 
   let batch = [], selBatch = -1;
-  function extract() {
-    let text = $('#pasteBox').value.trim();
+  // fromLog: the by-person text made from a checked daily log (skips the log check and roster detection)
+  function extract(fromLog) {
+    const logged = typeof fromLog === 'string';
+    let text = (logged ? fromLog : $('#pasteBox').value).trim();
     if (!text) return toast('Paste some details first');
-    rosterNote = '';
-    if (P.looksLikeRoster(text)) {   // weekday headings with a property code and a list of first names under each
+    if (!logged) rosterNote = '';
+    if (!logged && window.LogParser && window.LogParser.looksLikeLog(text)) return showLogCheck(text);   // the group's daily log: check it against its summary first
+    if (!logged && P.looksLikeRoster(text)) {   // weekday headings with a property code and a list of first names under each
       const ro = P.parseRoster(text, db);
       text = ro.text;
       rosterNote = matchNote(ro.matches, `Read as a daily roster for ${ro.week}.`);
@@ -513,6 +516,51 @@
       ${bad.length ? `<div class="roster-warn">Check: ${bad.map(m => m.how === 'ambiguous' ? `“${esc(m.written)}” could be ${m.options.map(esc).join(' or ')}` : `“${esc(m.written)}” is not a saved subcontractor, so it will be added as new`).join('; ')}. Type the full name in the paste box to fix it.</div>` : ''}</div>`;
   }
   let rosterNote = '';
+
+  /* ---------- Daily log: read it, compare it with its summary, then create the invoices ---------- */
+  let logRes = null, logText = '';
+  function showLogCheck(text, week, force) {
+    logText = text;
+    logRes = window.LogParser.parse(text, db, { week: week || cur.weekStart, force });
+    batch = []; selBatch = -1; renderLogCheck(); renderPreview();
+  }
+  const signed = (h, f) => (h > 0 ? '+' : h < 0 ? '−' : '') + f(Math.abs(h));
+  function renderLogCheck() {
+    const r = logRes, box = $('#extractResult');
+    const d = Hours.fmtDays, hh = Hours.fmtHours;
+    const dayShort = x => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][x];
+    const cls = { match: 'ok', differs: 'bad', logonly: 'bad', summaryonly: 'bad', nosummary: '' };
+    const rows = r.compare.map(c => `<tr class="${c.status === 'match' || c.status === 'nosummary' ? '' : 'log-diff'}">
+      <th scope="row"><b>${esc(c.person)}</b>${(r.matches.find(m => m.name === c.person) || {}).how === 'new' ? '<span class="cell-sub">not a saved person</span>' : ''}${c.notes.map(n => `<span class="cell-sub log-note">${esc(n)}</span>`).join('')}</th>
+      <td class="r">${c.summaryHours == null ? '<span class="muted">–</span>' : `<b>${d(c.summaryHours)}</b> days<span class="cell-sub">${hh(c.summaryHours)}</span>`}</td>
+      <td class="r"><b>${d(c.logHours)}</b> days<span class="cell-sub">${hh(c.logHours)}${c.missing ? ` · ${hh(c.missing)} missing` : ''}</span><span class="cell-sub log-days">${c.perDay.map(x => `<span class="${x.hours === Hours.PER_DAY ? '' : 'part'}" title="${esc(shortDate(x.date))}">${dayShort(x.day)} ${Hours.trim(x.hours)}</span>`).join(' ')}</span></td>
+      <td class="r">${c.logPay == null ? '<span class="muted">–</span>' : gbp(c.logPay)}</td>
+      <td class="r">${c.diffHours == null ? '<span class="muted">–</span>' : c.diffHours === 0 ? '<span class="tag-state ok">Agrees</span>' : `<span class="tag-state ${cls[c.status]}">${signed(c.diffHours, x => d(x) + ' d')}</span>${c.diffPay ? `<span class="cell-sub">${gbp(c.diffPay)}</span>` : ''}`}${c.status === 'logonly' || c.status === 'summaryonly' ? `<span class="tag-state bad">${c.status === 'logonly' ? 'Not in summary' : 'Not in log'}</span>` : ''}</td>
+      </tr>`).join('');
+    const from = { text: 'week taken from the log', date: 'week taken from its dates', given: 'week set here', today: 'no week in the log: check the date' }[r.weekFrom] || '';
+    const week = `${weekdayName(r.week)} ${longDate(r.week)}`;
+    box.hidden = false;
+    box.innerHTML = `<div class="ledger-title"><b>Daily log read</b><span class="muted">${r.entries.length} entries · ${r.compare.length} people · ${r.summary.length ? (r.mismatches ? `${r.mismatches} to check` : 'log and summary agree') : 'no summary lines found'}</span></div>
+      <div class="log-week row gap"><label>Week commencing <input type="date" id="logWeek" value="${esc(r.week)}"></label><span class="muted small">${esc(week)} · ${from}</span></div>
+      ${r.warnings.length ? `<div class="chips">${r.warnings.map(w => `<span class="chip warn">${esc(w)}</span>`).join('')}</div>` : ''}
+      <div class="table-wrap"><table class="data log-table">
+        <thead><tr><th>Person</th><th class="r">Summary</th><th class="r">Log</th><th class="r">Logged £</th><th class="r">Difference</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="muted">Nothing could be read from the log.</td></tr>'}</tbody></table></div>
+      <div class="row gap" style="margin-top:10px">
+        <button class="btn primary" id="logCreate"${r.entries.length || r.amounts.length ? '' : ' disabled'}>Create invoices from the log</button>
+        <button class="btn ghost" id="logEdit">Edit the log</button>
+        <span class="muted small">Creates one invoice per person from the log hours. Fix the log text and press Extract again to change them.</span>
+      </div>`;
+  }
+  $('#extractResult').addEventListener('change', e => { if (e.target.id === 'logWeek' && e.target.value) showLogCheck(logText, e.target.value, true); });
+  $('#extractResult').addEventListener('click', e => {
+    if (e.target.id === 'logEdit') { $('#pasteBox').focus(); return; }
+    if (e.target.id !== 'logCreate' || !logRes) return;
+    rosterNote = matchNote(logRes.matches, `Read from the daily log for the week of ${longDate(logRes.week)}.`);
+    cur.weekStart = logRes.week;
+    const text = logRes.text; logRes = null;
+    extract(text);
+  });
   function extractBatch(header, segments) {
     batch = segments.map(seg => {
       const inv = blankInvoice({ weekStart: cur.weekStart, to: cur.to, template: cur.template });
@@ -687,7 +735,7 @@
   // The paste box grows with what is pasted (up to 75% of the window), and can still be dragged to any size
   const growPaste = () => { const b = $('#pasteBox'); if (CSS.supports && CSS.supports('field-sizing', 'content')) return; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight + 4, window.innerHeight * 0.75) + 'px'; };
   $('#pasteBox').addEventListener('input', growPaste);
-  $('#extractBtn').addEventListener('click', extract);
+  $('#extractBtn').addEventListener('click', () => extract());
   $('#pasteBox').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); extract(); } });
   $('#clearPaste').addEventListener('click', () => { rosterNote = ''; $('#pasteBox').value = ''; $('#extractResult').hidden = true; batch = []; selBatch = -1; renderPreview(); });
 

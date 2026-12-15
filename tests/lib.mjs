@@ -26,11 +26,13 @@ export function invoiceTotal(inv) {
   return { sub, vat, total: sub + vat };
 }
 
-// Loads a browser script that attaches itself to window (e.g. js/hours.js) into a sandbox and returns that window
+// Loads browser scripts that attach themselves to window (js/hours.js, js/parser.js ...) into one sandbox and returns it.
+// window and the global scope are the same object, as in a page, so scripts can use each other's globals.
 import vm from 'node:vm';
-export function loadBrowserScript(path) {
-  const sandbox = { window: {} };
+export function loadBrowserScripts(...paths) {
+  const sandbox = {}; sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(readFileSync(path, 'utf8'), sandbox);
-  return sandbox.window;
+  for (const p of paths) vm.runInContext(readFileSync(p, 'utf8'), sandbox, { filename: p });
+  return sandbox;
 }
+export const loadBrowserScript = loadBrowserScripts;
