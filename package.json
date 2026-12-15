@@ -1,0 +1,13 @@
+{
+  "name": "invoice-maker",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Static invoice tool. Tests only; the app itself has no build step yet.",
+  "scripts": {
+    "baseline": "node tests/baseline.mjs",
+    "test": "npx playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}
