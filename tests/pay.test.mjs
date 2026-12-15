@@ -154,3 +154,26 @@ test('Reconcile: without invoices it behaves as before, and the text export carr
   assert.equal(jl[8], '1 day'); assert.equal(jl[9], '£180.00'); assert.equal(jl[10], 'INV-0203'); assert.equal(jl[11], 'Invoice differs: −1 day');
   assert.equal(t.find(l => l.startsWith('Anna Kowal')).split('\t')[11], 'Agrees');
 });
+
+/* ---------- Adjustments belong to the Friday of the work they adjust ---------- */
+const adjInv = [
+  mk('j1', 'INV-0301', 'Anna Kowal', '2026-12-11', [
+    lab('2026-11-30', '19MR'), lab('2026-12-01', '19MR'), lab('2026-12-04', '19MR'),
+    { date: '2026-12-09', site: '', label: 'Hour Deductions', qty: 4, price: -20, vat: 'none', missing: true },      // typed the week after the work
+    { date: '2026-12-11', site: '19MR', label: 'Additional Hours', qty: 2, price: 20, vat: 'none' },                // an extra hour line, also dated later
+  ]),
+];
+test('Pay: an adjustment dated later is paid with the week it adjusts', () => {
+  const r = plain(C.build({ invoices: adjInv }));
+  assert.deepEqual([...new Set(r.map(x => x.payWeek))], ['2026-12-04']);
+  assert.equal(r.reduce((s, x) => s + x.total, 0), invoiceTotal(adjInv[0]).total);            // nothing lost
+  assert.equal(C.workFriday(adjInv[0]), '2026-12-04');
+  assert.equal(C.workMonday(adjInv[0]), '2026-11-30');
+});
+
+test('Reconcile: the adjustment counts in its own work week and not in the week it was typed', () => {
+  const w1 = C.weekInvoices(adjInv, '2026-11-30').get('anna kowal');
+  assert.equal(w1.pay, 3 * 160 - 80 + 2 * 20);                                                 // three days, 4h deducted, 2h added
+  assert.equal(w1.hours, 3 * 8 + 2);                                                            // the extra hours count as hours worked
+  assert.equal(C.weekInvoices(adjInv, '2026-12-07').size, 0);                                   // the week it was typed in: nothing
+});

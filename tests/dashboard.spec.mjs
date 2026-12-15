@@ -72,3 +72,18 @@ test('ranked lists show eight rows, then all on request; calendar and lines shar
   await expect(page.locator('#lineCount')).toContainText('lines');
   expect(errors).toEqual([]);
 });
+
+test('adjustment lines sit on the Friday of the work they adjust, and no money moves', async () => {
+  const r = await page.evaluate(() => {
+    const rows = window.Dashboard.allRows(), C = window.PayCalc, { db, canonSub, canonSite, fileName, H } = window.IM;
+    const pick = (num, label) => rows.filter(x => x.inv.number === num && new RegExp(label, 'i').test(x.it.label)).map(x => x.date);
+    const pay = C.build(db, { canonSub, canonSite, fileName }).filter(x => ['INV-0123', 'INV-0129'].includes(x.number)).map(x => [x.number, x.payWeek]);
+    return { ded: pick('INV-0123', 'deduction'), add: pick('INV-0129', 'additional'), corr: pick('INV-0129', 'correction'), pay, total: db.invoices.filter(i => i.number === 'INV-0123').map(i => H.totals(i).total) };
+  });
+  expect(r.ded).toEqual(['2026-11-13']);              // typed 19 Nov, for the week of 9 Nov
+  expect(r.add).toEqual(['2026-11-20']);              // typed 27 Nov, for the week of 16 Nov
+  expect(r.corr).toEqual(['2026-11-20']);
+  expect([...new Set(r.pay.filter(x => x[0] === 'INV-0123').map(x => x[1]))]).toEqual(['2026-11-13']);
+  expect([...new Set(r.pay.filter(x => x[0] === 'INV-0129').map(x => x[1]))]).toEqual(['2026-11-20']);
+  expect(errors).toEqual([]);
+});

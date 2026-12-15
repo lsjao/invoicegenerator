@@ -80,5 +80,7 @@ window.initProperties = function () {
       if (await window.IM.ask(`Delete property ${s.code || ''}? Existing invoices keep their lines, they just lose this saved address.`, 'Delete')) { db.sites.splice(sel, 1); sel = null; save(); window.IM.fillSelects && window.IM.fillSelects(); render(); }
     }
   });
-  window.Properties = { render };
+  // open one property in the list view (the map uses this)
+  function select(code) { const i = db.sites.findIndex(s => s.code === code); if (i < 0) return; sel = i; window.PropMap && window.PropMap.setView('list'); render(); $('#propDetail').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  window.Properties = { render, stats, select };
 };

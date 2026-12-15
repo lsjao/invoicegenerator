@@ -7,7 +7,7 @@ Static invoice tool for subcontractor labour invoices. Open `index.html` in a br
 - **Invoices**: everything made so far, with unpaid totals. Download as PDFs or one ZIP, mark paid, edit, copy to next week, archive.
 - **Pay**: what is paid at the end of Friday (weekend work is paid the following Friday). To pay, one row per invoice per property, and **Reconcile**: three sources side by side for the week of the log you last checked, the group's summary, the daily log, and the invoices already made. Each person shows Agrees, Not invoiced yet, Invoice is N days short or over, or Invoiced but not in the log; pink rows need a look. Copy as tab text or download a PDF.
 - **People**: subcontractors with address, bank details, day rate, VAT and numbering.
-- **Properties**: codes, names, areas and spend per property.
+- **Properties**: codes, names, areas and spend per property, as a list or on a **map**. The map (OpenStreetMap, drawn with the bundled Leaflet) sizes and colours each property by spend: gold and large is high, dark is medium, pale and small is low. Locations come from each property's postcode: one click sends just the postcodes to postcodes.io (a free UK service) and saves the coordinates with the property. The map pictures are requested from tile.openstreetmap.org as you pan and zoom. Nothing else leaves the browser.
 - **Sheets**: Timesheet (days worked per person) and Weekly sheet (who worked where each day, as a PDF with the invoices attached).
 - **Dashboard**: totals, what is waiting to be paid, calendar, line detail, CSV export.
 - **Settings**: clients, properties, rates, numbering and VAT, password, backup and setup file.
@@ -24,7 +24,7 @@ Invoices use the Modern template. Templates are defined in `js/templates.js`. Ea
 Vendored in `vendor/`: html2canvas 1.4.1, jsPDF 4.2.1, JSZip 3.10.1.
 
 ## Security
-- **No outside network:** the page never contacts another site. Libraries (html2canvas, jsPDF, JSZip) and the Inter font are bundled in this repo. The Content Security Policy allows connections to this site's own address only (`connect-src 'self'`), and the only thing that uses it is the optional shared log below, which does nothing until an admin token is entered. Other websites' scripts and form posts are blocked.
+- **No outside network:** the page never contacts another site. Libraries (html2canvas, jsPDF, JSZip) and the Inter font are bundled in this repo. The Content Security Policy allows connections to this site's own address (the optional shared log, which does nothing until an admin token is entered) and to postcodes.io (only when you click Find locations on the map), and map pictures from tile.openstreetmap.org (only when the map is open). Other websites' scripts and form posts are blocked.
 - **Data stays in the browser:** saved data is encrypted (AES-256-GCM, key from your password via PBKDF2-SHA256, 600,000 rounds) before it is written to browser storage. The password is never stored and can't be recovered. Older files are upgraded to the current round count at the next unlock.
 - **Imported files are cleaned:** ids, dates, numbers and text are validated on load and import, and all text is escaped when shown.
 - **Auto-save file (optional):** on Chromium browsers (Chrome, Edge) Settings → Backup can keep an encrypted setup file updated after every change. Only the file you choose is written.

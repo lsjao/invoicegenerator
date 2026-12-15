@@ -13,11 +13,13 @@ window.initDashboard = function () {
   function allRows() {
     const rows = [];
     for (const inv of db.invoices) {
+      // an adjustment (hours taken off or added, a correction) is shown on the Friday of the work it adjusts, not the day it was typed
+      const wf = !inv.legacy && window.PayCalc ? window.PayCalc.workFriday(inv) : '';
       for (const it of inv.items) {
         const credit = (+it.price || 0) < 0;   // an advance payment, credit or missing hours: money only, never a day worked
         const net = (+it.qty || 0) * (+it.price || 0);
         const vat = it.vat !== 'none' && +it.vat > 0 ? net * +it.vat / 100 : 0;
-        rows.push({ inv, it, date: it.date || it.week || inv.date, isWeek: !it.date && !!it.week, sub: window.IM.canonSub(inv.from.name) || '(unnamed)', site: window.IM.canonSite(it.site || (credit ? ((inv.items.find(o => o.date === it.date && o.site) || inv.items.find(o => o.site) || {}).site) : '')) || '(no site)', qty: +it.qty || 0, hours: Hours.hoursOf(it), days: Hours.unitsOf(it), net, vat, gross: net + vat });
+        rows.push({ inv, it, date: wf && Hours.isAdjustment(it) ? wf : it.date || it.week || inv.date, isWeek: !it.date && !!it.week, sub: window.IM.canonSub(inv.from.name) || '(unnamed)', site: window.IM.canonSite(it.site || (credit ? ((inv.items.find(o => o.date === it.date && o.site) || inv.items.find(o => o.site) || {}).site) : '')) || '(no site)', qty: +it.qty || 0, hours: Hours.hoursOf(it), days: Hours.unitsOf(it), net, vat, gross: net + vat });
       }
     }
     return rows;

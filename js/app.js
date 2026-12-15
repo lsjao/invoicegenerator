@@ -49,7 +49,8 @@
     out.subs = arr(d.subs).map(x => ({ ...x, id: safeId(x.id), name: str(x.name, 200), addr: str(x.addr, 400), accName: str(x.accName, 200), accNo: str(x.accNo, 40), sort: str(x.sort, 20),
       rate: x.rate === '' || x.rate == null ? '' : numOr(x.rate), vat: VATS.includes(String(x.vat)) ? String(x.vat) : '', aliases: arr(x.aliases).map(a => str(a, 200)),
       phone: str(x.phone, 60), email: str(x.email, 200), notes: str(x.notes, 1000) }));
-    out.sites = arr(d.sites).map(x => ({ code: str(x.code, 20), name: str(x.name, 200), area: str(x.area, 100), postcode: str(x.postcode, 20), aliases: arr(x.aliases).map(a => str(a, 100)), notes: str(x.notes, 2000) }));
+    out.sites = arr(d.sites).map(x => ({ code: str(x.code, 20), name: str(x.name, 200), area: str(x.area, 100), postcode: str(x.postcode, 20), aliases: arr(x.aliases).map(a => str(a, 100)), notes: str(x.notes, 2000),
+      ...(x.geoMiss ? { geoMiss: str(x.geoMiss, 20) } : {}), ...(x.lat !== '' && x.lat != null && Number.isFinite(+x.lat) && Math.abs(+x.lat) <= 90 && x.lng !== '' && x.lng != null && Number.isFinite(+x.lng) && Math.abs(+x.lng) <= 180 ? { lat: +x.lat, lng: +x.lng, geoPc: str(x.geoPc, 20) } : {}) }));
     out.rates = arr(d.rates).map(r => numOr(r, NaN)).filter(Number.isFinite);
     out.invoices = arr(d.invoices).map(i => cleanInvoice(i));
     const st = d.settings || {};
@@ -1952,6 +1953,7 @@
   window.IM.showTab = showTab; window.IM.showMode = setMode;
   window.IM.useWeek = iso => { cur.weekStart = P.mondayOf(iso); };   // the week the next daily log is read for
   window.initProperties && window.initProperties();
+  window.initPropMap && window.initPropMap();
   window.initSheet && window.initSheet();
   window.initPay && window.initPay();
   window.initHome && window.initHome();

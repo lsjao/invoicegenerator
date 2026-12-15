@@ -23,14 +23,19 @@ window.PayCalc = (function () {
     const net = (+it.qty || 0) * (+it.price || 0);
     return net + (it.vat !== 'none' && +it.vat > 0 ? net * +it.vat / 100 : 0);
   };
-  // Where a line with no date is paid: with the invoice's work (its last labour day), else its week, else its invoice date
-  function homeWeek(inv) {
-    const days = inv.items.filter(it => it.date && !H.isMoney(it)).map(it => it.date).sort();
-    if (days.length) return payFriday(days[days.length - 1]);
-    const wk = inv.items.filter(it => it.week).map(it => it.week).sort();
-    if (wk.length) return payFriday(wk[wk.length - 1]);
-    return payFriday(inv.weekStart || inv.date);
+  // The week an invoice's work was done: its last day of real work (adjustments do not count), or its whole-week line
+  function lastWork(inv) {
+    const all = inv.items.filter(it => it.date && !H.isAdjustment(it)).map(it => it.date).sort();
+    const wk = all.filter(x => weekdayIdx(x) <= 4);   // weekend work is paid the next Friday, but the week's work is still the weekdays
+    const d = wk.length ? wk : all;
+    if (d.length) return d[d.length - 1];
+    const w = inv.items.filter(it => it.week && !H.isAdjustment(it)).map(it => it.week).sort();
+    return w.length ? addDays(w[w.length - 1], 4) : '';
   }
+  const workFriday = inv => { const d = lastWork(inv); return d ? payFriday(d) : ''; };
+  const workMonday = inv => { const d = lastWork(inv); return d ? addDays(d, -weekdayIdx(d)) : ''; };
+  // Where a line with no date is paid: with the invoice's work (its last labour day), else its week, else its invoice date
+  function homeWeek(inv) { return workFriday(inv) || payFriday(inv.weekStart || inv.date); }
 
   // One row per invoice, pay week and property. Totals add up exactly to the invoice total.
   function build(db, opts = {}) {
@@ -44,7 +49,8 @@ window.PayCalc = (function () {
       const mainSite = Object.keys(bySite).sort((a, b) => bySite[b] - bySite[a])[0] || (inv.items.find(it => it.site) || {}).site || '';
       const groups = new Map();
       for (const it of inv.items) {
-        const pw = it.date ? payFriday(it.date) : it.week ? payFriday(it.week) : home;
+        // an adjustment is paid with the week it adjusts, whatever date it carries
+        const pw = H.isAdjustment(it) && workFriday(inv) ? workFriday(inv) : it.date ? payFriday(it.date) : it.week ? payFriday(it.week) : home;
         // a money line with no property (missing hours, a credit) goes with the work on the same day, else the main property
         const site = it.site || (it.date && (inv.items.find(o => o.date === it.date && o.site) || {}).site) || mainSite;
         const key = pw + '|' + site;
@@ -85,16 +91,21 @@ window.PayCalc = (function () {
     const end = addDays(week, 6), out = new Map();
     for (const inv of invoices) {
       if (inv.legacy) continue;
-      const touches = inv.items.some(it => (it.date && it.date >= week && it.date <= end) || it.week === week) || inv.weekStart === week;
+      const wm = workMonday(inv);
+      const belongs = it => (H.isAdjustment(it) && wm) ? wm === week : it.date ? it.date >= week && it.date <= end : it.week ? it.week === week : true;
+      const touches = inv.items.some(it => (it.date || it.week) && belongs(it)) || inv.weekStart === week;
       if (!touches) continue;
       const name = canonSub(inv.from.name) || inv.from.name, key = String(name).toLowerCase();
       const e = out.get(key) || { name, hours: 0, pay: 0, invs: [], byDay: {} };
+      let any = false;
       for (const it of inv.items) {
-        const inWeek = it.date ? it.date >= week && it.date <= end : it.week ? it.week === week : true;
+        const inWeek = belongs(it);
         if (!inWeek) continue;
+        any = true;
         e.pay += lineGross(it);
         if (!H.isMoney(it)) { e.hours += +it.qty || 0; if (it.date) { const d = weekdayIdx(it.date); e.byDay[d] = (e.byDay[d] || 0) + (+it.qty || 0); } }
       }
+      if (!any) continue;
       e.invs.push({ id: inv.id, number: inv.number || '', paid: !!inv.paid });
       out.set(key, e);
     }
@@ -196,7 +207,7 @@ window.PayCalc = (function () {
     return tab(out);
   }
 
-  return { payFriday, homeWeek, build, toPay, latestWeek, weekInvoices, reconcile, checkText, checks, dayWord, tsvToPay, tsvRows, tsvReconcile, money, dmy, addDays };
+  return { payFriday, homeWeek, workFriday, workMonday, build, toPay, latestWeek, weekInvoices, reconcile, checkText, checks, dayWord, tsvToPay, tsvRows, tsvReconcile, money, dmy, addDays };
 })();
 
 window.initPay = function () {

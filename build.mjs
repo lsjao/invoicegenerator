@@ -42,7 +42,7 @@ function emit(src, transform) {
 const refs = (text, re) => [...text.matchAll(re)].map(m => m[1]);
 const strip = p => p.replace(/^\.\.\//, '').replace(/^\.\//, '');
 
-const css = ['css/styles.css', 'css/theme.css', 'css/shell.css', 'css/vadim.css'];
+const css = ['vendor/leaflet/leaflet.css', 'css/styles.css', 'css/theme.css', 'css/shell.css', 'css/vadim.css'];
 const js = [...new Set(pages.flatMap(p => refs(p.html, /<script src="([^"]+)"/g)))];
 const assetRe = /(?:\.\.\/|\/)?((?:assets|fonts)\/[A-Za-z0-9_.-]+)/g;
 

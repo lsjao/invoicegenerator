@@ -20,6 +20,9 @@ window.Hours = (function () {
   const dayRate = price => (+price || 0) * PER_DAY;
   const isMoney = it => !!it.lump || +it.price < 0;         // lump sums, credits and missing hours are money only
   const unitsOf = it => (isMoney(it) ? 0 : (+it.qty || 0) / PER_DAY);   // days worked on a line (a day = 8 hours)
+  // An adjustment to a week's work (hours taken off or added, a correction, an advance, a fixed amount). It belongs to the week it adjusts.
+  const ADJ = /deduct|correction|additional|advance|adjust|credit|missing/i;
+  const isAdjustment = it => !!(it.missing || it.lump || +it.price < 0 || ADJ.test(it.label || ''));
   const hasHours = it => !it.lump && !(+it.price < 0 && !it.missing);   // false for lump sums and money credits, which have no hours
   const hoursOf = it => (isMoney(it) ? 0 : +it.qty || 0);
 
@@ -47,5 +50,5 @@ window.Hours = (function () {
     return { ...d, schema: SCHEMA, invoices: (Array.isArray(d.invoices) ? d.invoices : []).map(migrateInvoice) };
   }
 
-  return { PER_DAY, SCHEMA, HOURLY_MAX, MISSING_RATE, hourly, dayRate, isMoney, hasHours, unitsOf, hoursOf, trim, fmtHours, fmtDays, migrateItem, migrateInvoice, migrateDb };
+  return { PER_DAY, SCHEMA, HOURLY_MAX, MISSING_RATE, hourly, dayRate, isMoney, isAdjustment, hasHours, unitsOf, hoursOf, trim, fmtHours, fmtDays, migrateItem, migrateInvoice, migrateDb };
 })();

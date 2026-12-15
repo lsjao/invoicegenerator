@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self' about: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self' https://api.postcodes.io; frame-src 'self' about: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Invoice Maker</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/shell.css">
@@ -315,7 +316,7 @@ Peter 550£</pre>
 <main class="view wide-view" data-view="props" hidden>
   <div class="panel">
     <div class="queue-bar">
-      <h2>Properties</h2>
+      <div class="seg" id="propView" role="tablist" aria-label="View"><button type="button" data-pv="list" class="active">List</button><button type="button" data-pv="map">Map</button></div>
       <div class="row gap">
         <input type="search" id="propSearch" placeholder="Search">
         <select id="propSort" aria-label="Sort"><option value="code">Sort: code</option><option value="spend">Sort: total spend</option><option value="days">Sort: days</option><option value="last">Sort: last worked</option></select>
@@ -323,7 +324,15 @@ Peter 550£</pre>
       </div>
     </div>
     <div id="unsavedPropsBanner" class="notice" hidden></div>
-    <div class="table-wrap"><table class="data ledger-table prop-table" id="propList"></table></div>
+    <div class="table-wrap" id="propListWrap"><table class="data ledger-table prop-table" id="propList"></table></div>
+    <div id="propMapWrap" class="pm-wrap" hidden>
+      <div id="pmMissing" class="pm-missing"></div>
+      <p id="pmNote" class="muted small" role="status"></p>
+      <div class="pm-grid">
+        <div id="propMap" class="pm-map" role="application" aria-label="Map of properties"></div>
+        <aside class="pm-side"><div id="pmLegend"></div><h3>Highest spend</h3><div id="pmRank"></div></aside>
+      </div>
+    </div>
     <div id="propDetail" class="prop-detail" hidden></div>
   </div>
 </main>
@@ -355,16 +364,16 @@ Peter 550£</pre>
       </div>
     </div>
     <div class="pay-bar">
-      <div class="weeknav" id="payNav">
-        <button type="button" class="btn small ghost" id="payPrev" aria-label="Previous Friday">‹</button>
-        <div class="wk-label"><small>Paid on</small> <b id="payFriday"></b></div>
-        <button type="button" class="btn small ghost" id="payNext" aria-label="Next Friday">›</button>
-        <button type="button" class="btn small ghost" id="payThis">This Friday</button>
+      <div class="pay-nav" id="payNav">
+        <button type="button" class="pay-arrow" id="payPrev" aria-label="Previous Friday"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+        <div class="pay-date"><span>Paid on</span><b id="payFriday"></b></div>
+        <button type="button" class="pay-arrow" id="payNext" aria-label="Next Friday"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+        <button type="button" class="btn small" id="payThis">This Friday</button>
       </div>
-      <div class="row gap">
-        <label class="check" id="payUnpaidWrap"><input type="checkbox" id="payUnpaid" checked> Unpaid only</label>
-        <label class="check" id="payPastWrap" hidden><input type="checkbox" id="payPast"> Include past records</label>
-        <label class="check"><input type="checkbox" id="payNoPound"> Without £ sign</label>
+      <div class="pay-tools">
+        <label class="check pay-check" id="payUnpaidWrap"><input type="checkbox" id="payUnpaid" checked> Unpaid only</label>
+        <label class="check pay-check" id="payPastWrap" hidden><input type="checkbox" id="payPast"> Include past records</label>
+        <label class="check pay-check"><input type="checkbox" id="payNoPound"> Without £ sign</label>
         <button class="btn" id="payCopy">Copy table</button>
         <button class="btn primary" id="payPdf">Download PDF</button>
       </div>
@@ -621,6 +630,7 @@ Peter 550£</pre>
 <script src="vendor/html2canvas.min.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/vault.js"></script>
 <script src="js/autosave.js"></script>
 <script src="js/hours.js"></script>
@@ -632,6 +642,7 @@ Peter 550£</pre>
 <script src="js/dashboard.js"></script>
 <script src="js/timesheet.js"></script>
 <script src="js/properties.js"></script>
+<script src="js/propmap.js"></script>
 <script src="js/sheet.js"></script>
 <script src="js/pay.js"></script>
 <script src="js/home.js"></script>
