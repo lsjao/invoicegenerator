@@ -5,7 +5,9 @@
   "description": "Static invoice tool. Tests only; the app itself has no build step yet.",
   "scripts": {
     "baseline": "node tests/baseline.mjs",
-    "test": "npx playwright test"
+    "test": "npx playwright test",
+    "build": "node build.mjs",
+    "preview": "node tests/serve-dist.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

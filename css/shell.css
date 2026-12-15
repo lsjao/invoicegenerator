@@ -180,3 +180,11 @@ table.data tbody th, table.data tbody th[scope="row"] { text-transform: none; le
 /* ledger tables: text never touches the rounded edge */
 .panel .table-wrap th:first-child, .panel .table-wrap td:first-child { padding-left: 14px; }
 .panel .table-wrap th:last-child, .panel .table-wrap td:last-child { padding-right: 14px; }
+
+/* First visit: import is the obvious first choice */
+.lock-import-btn { justify-content: center; width: 100%; padding: 12px; font-size: 15px; cursor: pointer; }
+.lock-or { margin: 4px 0 0 !important; text-align: center; color: var(--muted) !important; font-size: 12.5px !important; }
+.lock-link { border: 0; background: none; color: var(--green); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; justify-self: center; }
+.lock-card { gap: 12px; }
+#lockStart, #lockImp, #lockNew { display: grid; gap: 10px; }
+#lockStart[hidden], #lockImp[hidden], #lockNew[hidden] { display: none; }

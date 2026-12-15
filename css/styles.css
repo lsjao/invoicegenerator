@@ -271,11 +271,7 @@ table.data .r { text-align: right; }
 .set-row { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
 .set-row textarea { min-height: 38px; }
 
-/* ---------- Glass & background ---------- */
-body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(27, 26, 25, .10), rgba(27, 26, 25, .30)), url("../assets/bg.webp") center / cover no-repeat;
-}
+/* ---------- Surfaces ---------- */
 .panel, .topbar, .kpi, .tpl-card, .sub-card, .steps {
   background: var(--card);
   backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
