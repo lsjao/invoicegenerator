@@ -25,3 +25,12 @@ export function invoiceTotal(inv) {
   }
   return { sub, vat, total: sub + vat };
 }
+
+// Loads a browser script that attaches itself to window (e.g. js/hours.js) into a sandbox and returns that window
+import vm from 'node:vm';
+export function loadBrowserScript(path) {
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(path, 'utf8'), sandbox);
+  return sandbox.window;
+}
