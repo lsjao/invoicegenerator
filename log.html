@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self' about: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Weekly log</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/vadim.css">
+</head>
+<body class="vadim">
+<header class="v-head">
+  <img src="assets/abacus-mark.png" alt="" width="34" height="40">
+  <div><h1>Weekly log</h1><p id="vWho"></p></div>
+</header>
+
+<main class="v-main">
+  <p id="vMsg" class="v-msg" hidden></p>
+
+  <section id="vEntry" class="v-card" hidden>
+    <label for="vText" class="v-label">Paste this week's log here</label>
+    <textarea id="vText" rows="12" spellcheck="false" placeholder="Monday:&#10;19mr:&#10;- Name&#10;- Name 4h&#10;&#10;Tuesday: ..."></textarea>
+    <div class="v-week">
+      <label for="vWeek">Week starting (Monday)</label>
+      <input type="date" id="vWeek">
+      <span id="vWeekNote" class="muted"></span>
+    </div>
+    <div class="v-actions">
+      <button type="button" class="btn primary v-big" id="vCheck">Check the log</button>
+      <button type="button" class="btn ghost" id="vClear">Clear</button>
+    </div>
+    <div id="vResult" hidden></div>
+  </section>
+
+  <section id="vWeeks" class="v-weeks" hidden>
+    <h2>This week and the last two</h2>
+    <div id="vWeekList"></div>
+  </section>
+</main>
+
+<script src="js/hours.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/logparser.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/vadim.js"></script>
+</body>
+</html>

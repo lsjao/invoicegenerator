@@ -22,7 +22,8 @@ const write = (p, data) => { mkdirSync(dirname(p), { recursive: true }); writeFi
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 
-let html = readFileSync('index.html', 'utf8');
+const PAGES = ['index.html', 'log.html'];
+const pages = PAGES.map(f => ({ f, html: readFileSync(f, 'utf8') }));
 const map = new Map();                       // source path -> hashed output path (relative to dist)
 
 // Writes one source file under a hashed name and remembers the mapping
@@ -41,8 +42,8 @@ function emit(src, transform) {
 const refs = (text, re) => [...text.matchAll(re)].map(m => m[1]);
 const strip = p => p.replace(/^\.\.\//, '').replace(/^\.\//, '');
 
-const css = ['css/styles.css', 'css/theme.css', 'css/shell.css'];
-const js = refs(html, /<script src="([^"]+)"/g);
+const css = ['css/styles.css', 'css/theme.css', 'css/shell.css', 'css/vadim.css'];
+const js = [...new Set(pages.flatMap(p => refs(p.html, /<script src="([^"]+)"/g)))];
 const assetRe = /(?:\.\.\/|\/)?((?:assets|fonts)\/[A-Za-z0-9_.-]+)/g;
 
 for (const f of css) {
@@ -53,7 +54,7 @@ for (const f of js.filter(s => s.startsWith('js/'))) {
   const t = readFileSync(f, 'utf8');
   for (const m of t.matchAll(assetRe)) if (existsSync(m[1])) emit(m[1]);
 }
-for (const m of html.matchAll(assetRe)) if (existsSync(m[1])) emit(m[1]);
+for (const p of pages) for (const m of p.html.matchAll(assetRe)) if (existsSync(m[1])) emit(m[1]);
 for (const f of js.filter(s => s.startsWith('vendor/'))) emit(f);
 
 for (const f of css) {
@@ -65,12 +66,17 @@ for (const f of js.filter(s => s.startsWith('js/'))) {
   emit(f, t => t.replace(/(["'`(])((?:assets|fonts)\/[A-Za-z0-9_.-]+)/g, (all, pre, p) => (map.has(p) ? pre + map.get(p) : all)));
 }
 
-// 2. The page: hashed references, no indexing, one build stamp
-html = html.replace(/(href|src)="((?:css|js|vendor|assets|fonts)\/[^"]+)"/g, (all, attr, p) => (map.has(p) ? `${attr}="${map.get(p)}"` : all));
-html = html.replace('<meta name="referrer" content="no-referrer">', '<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex, nofollow">');
+// 2. The pages: hashed references, no indexing, one build stamp
 const stamp = new Date().toISOString().slice(0, 10);
-html = html.replace('<body>', `<body data-build="${stamp}">`);
-write(join(OUT, 'index.html'), html);
+for (const p of pages) {
+  let h = p.html;
+  h = h.replace(/(href|src)="((?:css|js|vendor|assets|fonts)\/[^"]+)"/g, (all, attr, f) => (map.has(f) ? `${attr}="${map.get(f)}"` : all));
+  h = h.replace('<meta name="referrer" content="no-referrer">', '<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex, nofollow">');
+  h = h.replace(/<body([^>]*)>/, `<body$1 data-build="${stamp}">`);
+  write(join(OUT, p.f), h);
+  p.out = h;
+}
+const html = pages[0].out;
 
 // 3. Headers. The CSP is the one in the page, plus the directives a meta tag cannot carry.
 const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1];

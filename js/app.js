@@ -54,7 +54,8 @@
     const st = d.settings || {};
     out.settings = { ...st, prefix: str(st.prefix ?? 'INV-', 20), nextNo: Math.max(1, Math.floor(numOr(st.nextNo, 1))), vat: VATS.includes(String(st.vat)) ? String(st.vat) : 'none', template: 'modern',
       clientId: st.clientId ? safeId(st.clientId) : '', dlMode: st.dlMode === 'zip' ? 'zip' : 'separate', qStatus: ['all', 'paid', 'unpaid'].includes(st.qStatus) ? st.qStatus : 'all',
-      autoLock: [0, 5, 15, 30, 60].includes(+st.autoLock) ? +st.autoLock : 15, sitesSeeded: !!st.sitesSeeded };
+      autoLock: [0, 5, 15, 30, 60].includes(+st.autoLock) ? +st.autoLock : 15, sitesSeeded: !!st.sitesSeeded,
+      sharedToken: str(st.sharedToken, 200).replace(/[^A-Za-z0-9_-]/g, '') };
     return out;
   }
   // Older data (days) is converted to hours first, so every amount stays exactly the same; then it is cleaned
@@ -218,7 +219,7 @@
     if (name === 'sheet') window.Sheet && window.Sheet.render();
     if (name === 'pay') window.Pay && window.Pay.render();
     if (name === 'timesheet') window.Timesheet && window.Timesheet.render();
-    if (name === 'create') renderPreview();
+    if (name === 'create') { renderPreview(); window.SharedAdmin && window.SharedAdmin.refreshBar(); }
     try { sessionStorage.setItem('im.tab', name); } catch (e) {}
   }
   $$('.tab, .tab-link').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -1646,6 +1647,9 @@
       $('#addSite').onclick = () => { db.sites.push({ code: '', name: '' }); renderSettings(); };
       b.oninput = e => { const f = e.target.dataset.sf; if (!f) return; db.sites[e.target.closest('.set-row').dataset.i][f] = f === 'code' ? e.target.value.toUpperCase() : f === 'aliases' ? e.target.value.split(',').map(x => x.trim()).filter(Boolean) : e.target.value; save(); fillSelects(); };
       b.onclick = e => { if (e.target.hasAttribute('data-sdel')) { db.sites.splice(e.target.closest('.set-row').dataset.i, 1); save(); renderSettings(); fillSelects(); } };
+    } else if (setTab === 'shared') {
+      b.oninput = null; b.onclick = null;
+      window.SharedAdmin && window.SharedAdmin.renderSettings(b);
     } else if (setTab === 'rates') {
       b.innerHTML = `<p class="hint">Quick-pick day rates.</p><div class="tag-list">${db.rates.map((r, i) => `<span class="tag">${gbp(r)}<button class="x" data-rdel="${i}">×</button></span>`).join('')}</div>
         <div class="row gap" style="margin-top:12px"><input type="number" step="0.01" id="newRate" placeholder="e.g. 180"><button class="btn small" id="addRate">Add rate</button></div>`;
@@ -1902,6 +1906,7 @@
   window.initDashboard && window.initDashboard();
   window.initTimesheet && window.initTimesheet();
   window.IM.fillSelects = fillSelects; window.IM.ask = ask;
+  window.IM.useWeek = iso => { cur.weekStart = P.mondayOf(iso); };   // the week the next daily log is read for
   window.initProperties && window.initProperties();
   window.initSheet && window.initSheet();
   window.initPay && window.initPay();

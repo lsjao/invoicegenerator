@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'self' about: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self' about: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Invoice Maker</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
@@ -60,6 +60,7 @@
       </div>
 
       <div class="mode-body" data-modebody="paste">
+        <div id="sharedBar" class="shared-bar" hidden></div>
         <textarea id="pasteBox" rows="8" placeholder="For the week of September 28, 2026:
 
 John Smith
@@ -434,6 +435,7 @@ Peter 550£</pre>
       <button class="mode" data-set="rates">Rates</button>
       <button class="mode" data-set="general">Numbering &amp; VAT</button>
       <button class="mode" data-set="security">Password</button>
+      <button class="mode" data-set="shared">Shared log</button>
       <button class="mode" data-set="backup">Backup</button>
     </div>
     <div id="setBody"></div>
@@ -606,5 +608,7 @@ Peter 550£</pre>
 <script src="js/properties.js"></script>
 <script src="js/sheet.js"></script>
 <script src="js/pay.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/sharedadmin.js"></script>
 </body>
 </html>

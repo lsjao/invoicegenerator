@@ -13,7 +13,7 @@ export default defineConfig({
     { name: 'dist', use: { baseURL: 'http://127.0.0.1:4174' } },
   ],
   webServer: [
-    { command: 'python -m http.server 4173 --bind 127.0.0.1', url: 'http://127.0.0.1:4173/index.html', reuseExistingServer: true, timeout: 30000 },
-    { command: 'node build.mjs && node tests/serve-dist.mjs', url: 'http://127.0.0.1:4174/index.html', reuseExistingServer: false, timeout: 60000 },
+    { command: 'node tests/devserver.mjs . 4173', url: 'http://127.0.0.1:4173/index.html', reuseExistingServer: true, timeout: 30000 },
+    { command: 'node build.mjs && node tests/devserver.mjs dist 4174', url: 'http://127.0.0.1:4174/index.html', reuseExistingServer: false, timeout: 60000 },
   ],
 });

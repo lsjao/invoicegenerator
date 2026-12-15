@@ -36,3 +36,6 @@ export function loadBrowserScripts(...paths) {
   return sandbox;
 }
 export const loadBrowserScript = loadBrowserScripts;
+
+// The admin token the local test server accepts (a made-up value, only ever used by tests)
+export const ADMIN_TOKEN = 'test-admin-token-aaaaaaaaaaaaaaaaaaaaaaaa';

@@ -24,7 +24,7 @@ Invoices use the Modern template. Templates are defined in `js/templates.js`. Ea
 Vendored in `vendor/`: html2canvas 1.4.1, jsPDF 4.2.1, JSZip 3.10.1.
 
 ## Security
-- **No server, no network:** the page makes no requests to any site. Libraries (html2canvas, jsPDF, JSZip) and the Inter font are bundled in this repo. A Content Security Policy in `index.html` blocks outside connections, other websites' scripts and form posts, so data has nowhere to be sent.
+- **No outside network:** the page never contacts another site. Libraries (html2canvas, jsPDF, JSZip) and the Inter font are bundled in this repo. The Content Security Policy allows connections to this site's own address only (`connect-src 'self'`), and the only thing that uses it is the optional shared log below, which does nothing until an admin token is entered. Other websites' scripts and form posts are blocked.
 - **Data stays in the browser:** saved data is encrypted (AES-256-GCM, key from your password via PBKDF2-SHA256, 600,000 rounds) before it is written to browser storage. The password is never stored and can't be recovered. Older files are upgraded to the current round count at the next unlock.
 - **Imported files are cleaned:** ids, dates, numbers and text are validated on load and import, and all text is escaped when shown.
 - **Auto-save file (optional):** on Chromium browsers (Chrome, Edge) Settings → Backup can keep an encrypted setup file updated after every change. Only the file you choose is written.
@@ -32,6 +32,22 @@ Vendored in `vendor/`: html2canvas 1.4.1, jsPDF 4.2.1, JSZip 3.10.1.
 
 ## Hosting on GitHub Pages
 Settings → Pages → Deploy from a branch → pick the branch and the `/ (root)` folder. The site is static, so it is live within a minute or two. Each person who opens it has their own empty tool and their own browser storage; share data with a setup file.
+
+## Shared log (Vadim's page)
+Vadim pastes the site's weekly log on his phone at `/log`, sees what it adds up to, and sends it. You and Ray load it into the Week page (Week, shared log bar) and carry on as usual.
+
+What is shared, and what is not: the server keeps the **log text, names, short names, day rates and property codes**, plus a hash of each link's token. **Invoices, bank details and your setup file never leave your browser.** Vadim can see each person's day rate (that is how his page shows pay). Every version of a log is kept, so a change can be traced.
+
+Access: Vadim gets a private link (`/log#t=...`). The part after `#` is never sent to a server and is removed from his address bar once opened; his phone remembers him. Revoke it in Settings, Shared log, and it stops working at once. You and Ray use admin tokens. Vadim's link can only read and send the current week and the two before it.
+
+Set up on Cloudflare (once):
+1. Create a D1 database (Workers and Pages, D1) and run the contents of `server/schema.sql` in its console.
+2. In your Pages project, Settings, Bindings: add a D1 binding named `DB` pointing at it.
+3. Settings, Variables and Secrets: add a secret `ADMIN_TOKENS`. Use one long random value per admin (you, Ray), separated by commas. Make them with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+4. Deploy. `functions/api/[[route]].js` becomes the `/api` address of the same site.
+5. In the app: Settings, Shared log, paste your admin token, Connect, Publish people, properties and day rates, then Make a link and send it to Vadim. Publish again after you change a rate or add someone.
+
+The code is `server/api.mjs` (one function; D1 plus the secret) and the tests run it against a local SQLite stand-in, so nothing needs a Cloudflare account to develop.
 
 ## Build and host
 ```
@@ -49,5 +65,5 @@ Needs Node 20+. Put the password of your setup file in the `INVOICE_PW` environm
 npm install
 npx playwright install chromium
 npx playwright test        # every test twice: the source files, and dist/ served with its real headers
-node --test tests/         # parser, hours migration and payment calculations, no browser
+node --test tests/         # parser, hours migration, payment calculations and the shared log API, no browser
 ```

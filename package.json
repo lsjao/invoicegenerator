@@ -7,7 +7,7 @@
     "baseline": "node tests/baseline.mjs",
     "test": "npx playwright test",
     "build": "node build.mjs",
-    "preview": "node tests/serve-dist.mjs"
+    "preview": "node build.mjs && node tests/devserver.mjs dist 4174"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

@@ -188,3 +188,11 @@ table.data tbody th, table.data tbody th[scope="row"] { text-transform: none; le
 .lock-card { gap: 12px; }
 #lockStart, #lockImp, #lockNew { display: grid; gap: 10px; }
 #lockStart[hidden], #lockImp[hidden], #lockNew[hidden] { display: none; }
+
+/* Shared log (admin side) */
+.shared-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--gold-tint); }
+.shared-bar select { max-width: 100%; padding: 6px 10px; }
+.sh-block { margin: 0 0 22px; max-width: 760px; }
+.sh-block label { display: grid; gap: 6px; margin-bottom: 8px; }
+#shNew .notice { display: block; max-width: 760px; margin-top: 12px; }
+#shNew .notice .row { flex-wrap: nowrap; }

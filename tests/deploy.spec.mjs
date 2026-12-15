@@ -69,7 +69,7 @@ test('the site is served with the security headers and nothing is blocked or fet
     const h = res.headers();
     expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
     expect(h['content-security-policy']).toContain("default-src 'none'");
-    expect(h['content-security-policy']).toContain("connect-src 'none'");
+    expect(h['content-security-policy']).toContain("connect-src 'self'");
     expect(h['x-content-type-options']).toBe('nosniff');
     expect(h['x-frame-options']).toBe('DENY');
     expect(h['referrer-policy']).toBe('no-referrer');
