@@ -79,6 +79,7 @@
     else if (v === 'props' && window.Properties && !document.activeElement.closest('#propDetail')) window.Properties.render();
     else if (v === 'timesheet' && window.Timesheet) window.Timesheet.render();
     else if (v === 'pay' && window.Pay) window.Pay.render();
+    else if (v === 'home' && window.Home) window.Home.render();
     else if (v === 'dash' && window.Dashboard) window.Dashboard.render();
     else if (v === 'queue') renderQueue();
   }
@@ -191,6 +192,7 @@
   let currentTab = 'create';
   // Page title and one plain line under it, per view
   const PAGES = {
+    home: ['Friday', ''],
     create: ['Week', 'Paste the site log, check it against the summary, then make the invoices'],
     queue: ['Invoices', 'Everything made so far: download, mark paid or fix'],
     pay: ['Pay', 'What is paid at the end of Friday'],
@@ -219,6 +221,7 @@
     if (name === 'props') { autoAddSites(); renderUnsaved(); window.Properties && window.Properties.render(); }
     if (name === 'sheet') window.Sheet && window.Sheet.render();
     if (name === 'pay') window.Pay && window.Pay.render();
+    if (name === 'home') window.Home && window.Home.show();
     if (name === 'timesheet') window.Timesheet && window.Timesheet.render();
     if (name === 'create') { renderPreview(); window.SharedAdmin && window.SharedAdmin.refreshBar(); }
     try { sessionStorage.setItem('im.tab', name); } catch (e) {}
@@ -557,7 +560,7 @@
     const rows = r.compare.map(c => `<tr class="${c.status === 'match' || c.status === 'nosummary' ? '' : 'log-diff'}">
       <th scope="row"><b>${esc(c.person)}</b>${(r.matches.find(m => m.name === c.person) || {}).how === 'new' ? '<span class="cell-sub">not a saved person</span>' : ''}${c.notes.map(n => `<span class="cell-sub log-note">${esc(n)}</span>`).join('')}</th>
       <td class="r">${c.summaryHours == null ? '<span class="muted">–</span>' : `<b>${d(c.summaryHours)}</b> ${d(c.summaryHours) === '1' ? 'day' : 'days'}<span class="cell-sub">${hh(c.summaryHours)}</span>`}</td>
-      <td class="r"><b>${d(c.logHours)}</b> ${d(c.logHours) === '1' ? 'day' : 'days'}<span class="cell-sub">${hh(c.logHours)}${c.missing ? ` · ${hh(c.missing)} missing` : ''}</span><span class="cell-sub log-days">${c.perDay.map(x => `<span class="${x.hours === Hours.PER_DAY ? '' : 'part'}" title="${esc(shortDate(x.date))}">${dayShort(x.day)} ${Hours.trim(x.hours)}</span>`).join(' ')}</span></td>
+      <td class="r"><b>${d(c.logHours)}</b> ${d(c.logHours) === '1' ? 'day' : 'days'}<span class="cell-sub">${hh(c.logHours)}${c.missing ? ` · ${hh(c.missing)} missing` : ''}</span><span class="cell-sub log-days">${UI.dayCells(c.perDay)}</span></td>
       <td class="r">${c.logPay == null ? '<span class="muted">–</span>' : gbp(c.logPay)}</td>
       <td class="r">${c.diffHours == null ? '<span class="muted">–</span>' : c.diffHours === 0 ? '<span class="tag-state ok">Agrees</span>' : `<span class="tag-state ${cls[c.status]}">${signed(c.diffHours, x => d(x) + ' d')}</span>${c.diffPay ? `<span class="cell-sub">${gbp(c.diffPay)}</span>` : ''}`}${c.status === 'logonly' || c.status === 'summaryonly' ? `<span class="tag-state bad">${c.status === 'logonly' ? 'Not in summary' : 'Not in log'}</span>` : ''}</td>
       </tr>`).join('');
@@ -1130,6 +1133,7 @@
     const v = open && open.view;
     if (v === 'sheet' && window.Sheet) window.Sheet.render();
     if (v === 'pay' && window.Pay) window.Pay.render();
+    if (v === 'home' && window.Home) window.Home.render();
     if (v === 'props' && window.Properties) window.Properties.render();
     if (v === 'timesheet' && window.Timesheet) window.Timesheet.render();
     if (v === 'dash' && window.Dashboard) window.Dashboard.render();
@@ -1244,6 +1248,8 @@
       <div class="band-item"><small>Oldest unpaid</small><b>${oldest ? ago + '<em>day' + (ago === 1 ? '' : 's') + '</em>' : '–'}</b><span>${oldest ? esc(oldest.number) + ' · ' + esc(canonSub(oldest.from.name)) : 'Nothing outstanding'}</span></div>
       <div class="band-item"><small>Paid in the last 30 days</small><b>${gbp(paidSum)}</b><span>${paid.length} invoice${paid.length === 1 ? '' : 's'}</span></div>` : '';
   }
+  const weekOpen = {};          // which weeks are open on the Invoices page
+  let oldCutoff = '', bulkUndo = [];
   function renderQueue() {
     const items = queueItems();
     renderQueueBand();
@@ -1252,7 +1258,7 @@
     const runs = {}; db.invoices.filter(i => !i.legacy && i.batch).forEach(i => { (runs[i.batch] = runs[i.batch] || []).push(i); });
     const runOrder = Object.keys(runs).sort((a, b) => (runs[a][0].batchAt || '').localeCompare(runs[b][0].batchAt || ''));
     const runPill = inv => { if (inv.legacy || !inv.batch || !runs[inv.batch]) return ''; const g = runs[inv.batch], at = new Date(inv.batchAt || g[0].createdAt); return ` · <span class="pill" title="Created together in one batch">Batch ${runOrder.indexOf(inv.batch) + 1} · ${g.length} invoices${isNaN(at) ? '' : ' · ' + at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>`; };
-    $('#queueList').innerHTML = items.map(inv => {
+    const rowHtml = inv => {
       const t = totals(inv);
       const days = inv.items.map(i => i.date).filter(Boolean).sort();
       return `<li data-id="${inv.id}">
@@ -1270,11 +1276,23 @@
           <button class="btn small ghost" data-act="dup" title="Copy for next week">Copy</button>
           <button class="x" data-act="del" title="Delete">×</button>
         </div></li>`;
+    };
+    // grouped by the week the work was done; the latest three weeks start open
+    const weekOf = inv => { const d = inv.items.map(i => i.date).filter(Boolean).sort()[0] || (inv.items.find(i => i.week) || {}).week || inv.date; return P.mondayOf(d); };
+    const groups = new Map(); items.forEach(inv => { const k = weekOf(inv); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(inv); });
+    $('#queueList').innerHTML = [...groups.keys()].sort().reverse().map((k, gi) => {
+      const list = groups.get(k), total = list.reduce((a, i) => a + totals(i).total, 0), unpaid = list.filter(i => !i.paid).length;
+      if (!(k in weekOpen)) weekOpen[k] = gi < 3;
+      return `<li class="q-group"><button type="button" class="q-gh" data-grp="${k}" aria-expanded="${weekOpen[k]}"><span class="q-chev" aria-hidden="true"></span><b>Week of ${longDate(k)}</b><span class="muted">${pl(list.length, 'invoice')} · ${gbp(total)}</span>${unpaid ? `<span class="tag-state warn">${unpaid} unpaid</span>` : '<span class="tag-state ok">All paid</span>'}</button></li>` + (weekOpen[k] ? list.map(rowHtml).join('') : '');
     }).join('');
     $('#selectAll').checked = items.length > 0 && items.every(i => i.selected);
     const qs = db.settings.qStatus || 'all'; $$('#qStatus button').forEach(b => b.classList.toggle('active', b.dataset.v === qs));
     const owed = db.invoices.filter(i => !i.paid);
     $('#queueEmpty').textContent = db.invoices.length ? 'Nothing matches this view.' : 'No invoices yet. Make one in Week.';
+    const picked = items.filter(i => i.selected), pickedSum = picked.reduce((a, i) => a + totals(i).total, 0);
+    $('#bulkInfo').textContent = picked.length ? `${picked.length} selected · ${gbp(pickedSum)}` : 'Nothing selected';
+    $('#bulkBar').hidden = !items.length;
+    renderOldUnpaid();
     $('#markSelPaid').disabled = !items.some(i => i.selected && !i.paid);
     $('#delSel').disabled = !items.some(i => i.selected);
     $('#queueCount').title = `${owed.length} unpaid`;
@@ -1282,6 +1300,30 @@
     updateBadge();
   }
   $('#showArchived').addEventListener('change', renderQueue);
+  $('#queueList').addEventListener('click', e => { const g = e.target.closest('[data-grp]'); if (!g) return; weekOpen[g.dataset.grp] = !weekOpen[g.dataset.grp]; renderQueue(); });
+
+  // Unpaid invoices from before a date: if they were paid but never marked, mark them in one go (and undo it)
+  function renderOldUnpaid() {
+    const box = $('#oldUnpaid'); if (!box) return;
+    if (bulkUndo.length) { box.hidden = false; box.innerHTML = `<span>Marked ${pl(bulkUndo.length, 'invoice')} as paid.</span> <button type="button" class="btn small" id="undoOld">Undo</button>`; return; }
+    const cutoff = oldCutoff || P.addDays(P.mondayOf(todayISO()), -14);
+    const old = db.invoices.filter(i => !i.legacy && !i.paid && i.date < cutoff);
+    if (!old.length) { box.hidden = true; return; }
+    const sum = old.reduce((a, i) => a + totals(i).total, 0);
+    box.hidden = false;
+    box.innerHTML = `<span><b>${pl(old.length, 'invoice')} (${gbp(sum)}) unpaid, dated before</b> <input type="date" id="oldCut" value="${cutoff}" aria-label="Dated before"> If they were paid, mark them all at once. The paid date is set to the invoice date.</span> <button type="button" class="btn small" id="markOld">Mark ${old.length} as paid</button>`;
+  }
+  $('#oldUnpaid').addEventListener('change', e => { if (e.target.id === 'oldCut' && e.target.value) { oldCutoff = e.target.value; renderOldUnpaid(); } });
+  $('#oldUnpaid').addEventListener('click', async e => {
+    if (e.target.id === 'undoOld') { bulkUndo.forEach(id => { const i = db.invoices.find(x => x.id === id); if (i) { i.paid = false; delete i.paidDate; } }); bulkUndo = []; saveNow(); renderQueue(); refreshViews(); return; }
+    if (e.target.id !== 'markOld') return;
+    const cutoff = oldCutoff || P.addDays(P.mondayOf(todayISO()), -14);
+    const old = db.invoices.filter(i => !i.legacy && !i.paid && i.date < cutoff), sum = old.reduce((a, i) => a + totals(i).total, 0);
+    if (!(await ask(`Mark ${pl(old.length, 'invoice')} (${gbp(sum)}) dated before ${longDate(cutoff)} as paid? Each paid date is set to its invoice date. You can undo this straight after.`, 'Mark as paid'))) return;
+    old.forEach(i => { i.paid = true; i.paidDate = i.date; });
+    bulkUndo = old.map(i => i.id);
+    saveNow(); renderQueue(); refreshViews();
+  });
   $('#qStatus').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { db.settings.qStatus = v; save(); renderQueue(); } });
   // Delete invoices; if the newest numbers are deleted, the next invoice reuses them
   function deleteInvoices(list) {
@@ -1901,16 +1943,18 @@
   const d = await window.Vault.loadDraft();
   if (d && d.cur) { cur = (+d.schema || 1) >= Hours.SCHEMA ? d.cur : Hours.migrateInvoice(d.cur); cur.template = 'modern'; editingId = d.editingId; numberTouched = d.numberTouched; }
   fillForm(); updateBadge();
-  let startTab = 'create'; try { startTab = sessionStorage.getItem('im.tab') || 'create'; } catch (e) {}
+  let startTab = 'home'; try { startTab = sessionStorage.getItem('im.tab') || 'home'; } catch (e) {}
   $('#autosaveBadge').addEventListener('click', () => { setTab = 'backup'; $$('#setTabs .mode').forEach(b => b.classList.toggle('active', b.dataset.set === 'backup')); showTab('settings'); });
   window.AutoFile && window.AutoFile.init(() => { renderAutosaveBadge(); renderAutosave(); });
   window.initDashboard && window.initDashboard();
   window.initTimesheet && window.initTimesheet();
   window.IM.fillSelects = fillSelects; window.IM.ask = ask;
+  window.IM.showTab = showTab; window.IM.showMode = setMode;
   window.IM.useWeek = iso => { cur.weekStart = P.mondayOf(iso); };   // the week the next daily log is read for
   window.initProperties && window.initProperties();
   window.initSheet && window.initSheet();
   window.initPay && window.initPay();
+  window.initHome && window.initHome();
   showTab(startTab);
   renderPreview();
 

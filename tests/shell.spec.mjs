@@ -7,7 +7,7 @@ const PW = process.env.INVOICE_PW;
 test.skip(!PW, 'INVOICE_PW is not set');
 test.describe.configure({ mode: 'serial' });
 let page; const errors = [];
-const TABS = [['create', 'Week'], ['queue', 'Invoices'], ['pay', 'Pay'], ['subs', 'People'], ['props', 'Properties'], ['timesheet', 'Timesheet'], ['sheet', 'Weekly sheet'], ['dash', 'Dashboard'], ['settings', 'Settings']];
+const TABS = [['home', 'Friday'], ['create', 'Week'], ['queue', 'Invoices'], ['pay', 'Pay'], ['subs', 'People'], ['props', 'Properties'], ['timesheet', 'Timesheet'], ['sheet', 'Weekly sheet'], ['dash', 'Dashboard'], ['settings', 'Settings']];
 const go = async tab => {
   if (tab === 'sheet') await page.click('.tab-link[data-tab=sheet]:visible'); else await page.click(`.rail [data-tab=${tab}]`);
 };
@@ -30,7 +30,7 @@ test('laptop: every page has its title, the rail marks where you are, and nothin
   await page.setViewportSize({ width: 1366, height: 800 });
   for (const [tab, title] of TABS) {
     await go(tab);
-    await expect(page.locator('#pageTitle')).toHaveText(title);
+    if (tab === 'home') await expect(page.locator('#pageTitle')).toHaveText(/^Friday [0-9]{1,2} [A-Z][a-z]+$/); else await expect(page.locator('#pageTitle')).toHaveText(title);   // Home is named for its Friday
     const active = await page.locator('.rail .tab.active').getAttribute('data-tab');
     expect(active).toBe(tab === 'sheet' ? 'timesheet' : tab);        // Sheets covers both sheet views
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), tab).toBe(true);

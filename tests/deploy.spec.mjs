@@ -91,7 +91,7 @@ test('the site is served with the security headers and nothing is blocked or fet
 test('an invoice PDF is made under the strict policy', async () => {
   await page.click('.rail [data-tab=queue]');
   const dl = page.waitForEvent('download', { timeout: 60000 });
-  await page.locator('#queueList li').first().getByRole('button', { name: 'PDF' }).click();
+  await page.locator('#queueList li[data-id]').first().getByRole('button', { name: 'PDF' }).click();
   const d = await dl;
   expect(d.suggestedFilename()).toMatch(/^INV-\d{4} - .+\.pdf$/);
   expect(await page.evaluate(() => window.__csp)).toEqual([]);

@@ -88,12 +88,12 @@ window.PayCalc = (function () {
       const touches = inv.items.some(it => (it.date && it.date >= week && it.date <= end) || it.week === week) || inv.weekStart === week;
       if (!touches) continue;
       const name = canonSub(inv.from.name) || inv.from.name, key = String(name).toLowerCase();
-      const e = out.get(key) || { name, hours: 0, pay: 0, invs: [] };
+      const e = out.get(key) || { name, hours: 0, pay: 0, invs: [], byDay: {} };
       for (const it of inv.items) {
         const inWeek = it.date ? it.date >= week && it.date <= end : it.week ? it.week === week : true;
         if (!inWeek) continue;
         e.pay += lineGross(it);
-        if (!H.isMoney(it)) e.hours += +it.qty || 0;
+        if (!H.isMoney(it)) { e.hours += +it.qty || 0; if (it.date) { const d = weekdayIdx(it.date); e.byDay[d] = (e.byDay[d] || 0) + (+it.qty || 0); } }
       }
       e.invs.push({ id: inv.id, number: inv.number || '', paid: !!inv.paid });
       out.set(key, e);
@@ -117,7 +117,7 @@ window.PayCalc = (function () {
         else {
           const diffHours = w.hours - c.logHours, diffPay = c.logPay == null ? null : w.pay - c.logPay;
           const same = Math.abs(diffHours) < 1e-9 && (diffPay == null || Math.abs(diffPay) < 0.005);
-          invoice = { status: same ? 'match' : 'differs', hours: w.hours, pay: w.pay, numbers: w.invs.map(i => i.number), ids: w.invs.map(i => i.id), diffHours, diffPay };
+          invoice = { status: same ? 'match' : 'differs', hours: w.hours, pay: w.pay, perDay: Object.entries(w.byDay).map(([day, hours]) => ({ day: +day, hours })), numbers: w.invs.map(i => i.number), ids: w.invs.map(i => i.id), diffHours, diffPay };
         }
       }
       const logMismatch = c.status === 'differs' || c.status === 'logonly' || c.status === 'summaryonly';
@@ -125,7 +125,7 @@ window.PayCalc = (function () {
         person: c.person, status: c.status,
         summary: c.summaryHours == null ? '' : plural(c.summaryHours),
         summaryPay: c.summaryPay == null ? null : c.summaryPay - c.lump,
-        perDay: c.perDay.map(d => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.day]} ${day(d.hours)}`).join(', '),
+        perDay: c.perDay.map(d => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.day]} ${day(d.hours)}`).join(', '), perDayRaw: c.perDay.map(d => ({ day: d.day, hours: d.hours })),
         logged, diff: logged != null && c.summaryPay != null ? logged - (c.summaryPay - c.lump) : null,
         separate: c.lump || 0, total: c.logPay,
         invoice, notes: c.notes.join('; '),
@@ -135,7 +135,7 @@ window.PayCalc = (function () {
     // invoices for this week from people who are not in the log at all
     if (inv) for (const [key, w] of inv) if (!used.has(key)) rows.push({
       person: w.name, status: 'invonly', summary: '', summaryPay: null, perDay: '', logged: null, diff: null, separate: 0, total: null,
-      invoice: { status: 'only', hours: w.hours, pay: w.pay, numbers: w.invs.map(i => i.number), ids: w.invs.map(i => i.id), diffHours: w.hours, diffPay: null },
+      invoice: { status: 'only', hours: w.hours, pay: w.pay, perDay: Object.entries(w.byDay).map(([day, hours]) => ({ day: +day, hours })), numbers: w.invs.map(i => i.number), ids: w.invs.map(i => i.id), diffHours: w.hours, diffPay: null },
       notes: 'Invoiced, but not in the log', mismatch: true
     });
     return rows;
@@ -166,6 +166,19 @@ window.PayCalc = (function () {
     rows.forEach(r => out.push([dmy(r.issued), dmy(r.paidDate), r.contact, r.property, r.rate == null ? '' : money(r.rate, withPound), days3(r.days), money(r.total, withPound), r.link]));
     return tab(out);
   }
+  // The check labels for one reconcile row: [kind, text] pairs, kind 'ok' or 'bad'. money formats a difference.
+  function checks(r, money = v => String(v)) {
+    const out = [], st = { differs: 'Log and summary differ', logonly: 'Not in the summary', summaryonly: 'Not in the log' }[r.status];
+    if (st) out.push(['bad', st]);
+    const v = r.invoice;
+    if (v) {
+      if (v.status === 'none') out.push(['bad', 'Not invoiced yet']);
+      else if (v.status === 'only') out.push(['bad', 'Invoiced, not in the log']);
+      else if (v.status === 'differs') out.push(['bad', `Invoice ${v.diffHours > 0 ? 'has ' + dayWord(v.diffHours) + ' more' : v.diffHours < 0 ? 'is ' + dayWord(-v.diffHours) + ' short' : 'amount differs'}${v.diffPay ? ' · ' + money(v.diffPay) : ''}`]);
+    }
+    if (!out.length && v && v.status === 'match') out.push(['ok', 'Agrees']);
+    return out;
+  }
   const dayWord = h => { const d = H.fmtDays(h); return d + (d === '1' ? ' day' : ' days'); };
   const checkText = r => {
     const v = r.invoice; if (!v) return '';
@@ -183,7 +196,7 @@ window.PayCalc = (function () {
     return tab(out);
   }
 
-  return { payFriday, homeWeek, build, toPay, latestWeek, weekInvoices, reconcile, checkText, dayWord, tsvToPay, tsvRows, tsvReconcile, money, dmy, addDays };
+  return { payFriday, homeWeek, build, toPay, latestWeek, weekInvoices, reconcile, checkText, checks, dayWord, tsvToPay, tsvRows, tsvReconcile, money, dmy, addDays };
 })();
 
 window.initPay = function () {
@@ -227,18 +240,7 @@ window.initPay = function () {
     }
     if (!d.log) return '<p class="muted">Paste the week’s daily log in Week → Quick paste first. The comparison with its summary then appears here.</p>';
     const x = v => (v == null ? '<span class="muted">–</span>' : m(v));
-    const chips = r => {
-      const out = [], st = { differs: 'Log and summary differ', logonly: 'Not in the summary', summaryonly: 'Not in the log' }[r.status];
-      if (st) out.push(['bad', st]);
-      const v = r.invoice;
-      if (v) {
-        if (v.status === 'none') out.push(['bad', 'Not invoiced yet']);
-        else if (v.status === 'only') out.push(['bad', 'Invoiced, not in the log']);
-        else if (v.status === 'differs') out.push(['bad', `Invoice ${v.diffHours > 0 ? 'has ' + C.dayWord(v.diffHours) + ' more' : v.diffHours < 0 ? 'is ' + C.dayWord(-v.diffHours) + ' short' : 'amount differs'}${v.diffPay ? ' · ' + m(v.diffPay) : ''}`]);
-      }
-      if (!out.length && v && v.status === 'match') out.push(['ok', 'Agrees']);
-      return out.map(([k, t]) => `<span class="tag-state ${k}">${esc(t)}</span>`).join(' ');
-    };
+    const chips = r => C.checks(r, v => m(v)).map(([k, t]) => `<span class="tag-state ${k}">${esc(t)}</span>`).join(' ');
     const invCell = r => {
       const v = r.invoice; if (!v || v.hours == null) return '<span class="muted">–</span>';
       const nums = v.numbers.map((n, i) => `<a href="#" data-inv="${esc(v.ids[i])}">${esc(n)}</a>`).join(', ');

@@ -21,7 +21,8 @@
 <aside class="rail" id="rail">
   <div class="brand"><img src="assets/abacus-mark.png" alt="Abacus Property Construct" width="56" height="65"><span class="brand-name">Invoice Maker</span></div>
   <nav class="tabs" id="tabs" aria-label="Main">
-    <button class="tab active" data-tab="create"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h9"/><path d="M17.5 14.5v6M14.5 17.5h6"/></svg><span>Week</span></button>
+    <button class="tab active" data-tab="home"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Home</span></button>
+    <button class="tab" data-tab="create"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h9"/><path d="M17.5 14.5v6M14.5 17.5h6"/></svg><span>Week</span></button>
     <button class="tab" data-tab="queue"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg><span>Invoices</span><b class="badge" id="queueCount">0</b></button>
     <button class="tab" data-tab="pay"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg><span>Pay</span></button>
     <span class="rail-gap"></span>
@@ -44,7 +45,25 @@
 </header>
 
 <!-- ============ CREATE ============ -->
-<main class="view layout" data-view="create">
+<main class="view wide-view" data-view="home">
+  <div id="homeSteps" class="home-steps" aria-label="This week in three steps"></div>
+  <div class="home-grid">
+    <section class="panel home-week" aria-label="The week">
+      <div class="home-weeknav">
+        <h2 id="homeWeekTitle">The week</h2>
+        <div class="weeknav">
+          <button type="button" class="btn small ghost" id="homePrev" aria-label="Previous week">‹</button>
+          <button type="button" class="btn small ghost" id="homeThis">This week</button>
+          <button type="button" class="btn small ghost" id="homeNext" aria-label="Next week">›</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="homeLedger"></div>
+    </section>
+    <aside class="home-slip" id="homeSlip" aria-label="Friday payment slip"></aside>
+  </div>
+</main>
+
+<main class="view layout" data-view="create" hidden>
   <section class="left">
     <nav class="steps">
       <button class="step active" data-step="details"><span>1</span>Details</button>
@@ -238,6 +257,7 @@ Peter 550£</pre>
 <main class="view narrow" data-view="queue" hidden>
   <div id="queueBand" class="band" aria-label="Invoice totals"></div>
   <div class="panel">
+    <div id="oldUnpaid" class="notice old-unpaid" hidden></div>
     <div class="queue-bar">
       <div class="row gap">
         <div class="seg" id="qStatus">
@@ -256,7 +276,8 @@ Peter 550£</pre>
     <div id="dateCheck" class="notice" hidden></div>
     <ul class="queue" id="queueList"></ul>
     <p class="muted empty" id="queueEmpty">No invoices yet. Make one in Week.</p>
-    <div class="actions">
+    <div class="actions" id="bulkBar">
+      <span id="bulkInfo" class="muted"></span>
       <button class="btn ghost" id="archiveDone">Archive downloaded</button>
       <button class="btn danger ghost" id="delSel">Delete selected</button>
       <button class="btn" id="markSelPaid">Mark selected paid</button>
@@ -599,6 +620,7 @@ Peter 550£</pre>
 <script src="js/vault.js"></script>
 <script src="js/autosave.js"></script>
 <script src="js/hours.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/logparser.js"></script>
@@ -608,6 +630,7 @@ Peter 550£</pre>
 <script src="js/properties.js"></script>
 <script src="js/sheet.js"></script>
 <script src="js/pay.js"></script>
+<script src="js/home.js"></script>
 <script src="js/shared.js"></script>
 <script src="js/sharedadmin.js"></script>
 </body>

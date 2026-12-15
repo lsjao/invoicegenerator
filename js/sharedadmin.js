@@ -115,5 +115,11 @@ window.SharedAdmin = (function () {
     }
   });
 
-  return { renderSettings, refreshBar };
+  // the logs from the shared server (admin token needed); [] when not connected or unreachable
+  async function fetchLogs() {
+    if (!token()) return [];
+    try { logs = (await S().call(token(), 'GET', '/logs?weeks=8')).logs; return logs; } catch (e) { return []; }
+  }
+  const connected = () => !!token();
+  return { renderSettings, refreshBar, fetchLogs, connected };
 })();
