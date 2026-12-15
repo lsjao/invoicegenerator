@@ -20,6 +20,7 @@
     <button class="tab" data-tab="subs">Subcontractors</button>
     <button class="tab" data-tab="props">Properties</button>
     <button class="tab" data-tab="sheet">Weekly Sheet</button>
+    <button class="tab" data-tab="pay">Pay</button>
     <button class="tab" data-tab="timesheet">Timesheet</button>
     <button class="tab" data-tab="dash">Dashboard</button>
     <button class="tab" data-tab="settings">Settings</button>
@@ -307,6 +308,36 @@ Peter 550£</pre>
   </div>
 </main>
 
+<main class="view wide-view" data-view="pay" hidden>
+  <div class="panel">
+    <div class="queue-bar">
+      <h2>Pay</h2>
+      <div class="seg" id="payViews" role="tablist" aria-label="Table">
+        <button type="button" data-payview="topay" class="active">To pay</button>
+        <button type="button" data-payview="rows">Invoice rows</button>
+        <button type="button" data-payview="reconcile">Reconcile</button>
+      </div>
+    </div>
+    <div class="pay-bar">
+      <div class="weeknav" id="payNav">
+        <button type="button" class="btn small ghost" id="payPrev" aria-label="Previous Friday">‹</button>
+        <div class="wk-label"><small>Paid on</small> <b id="payFriday"></b></div>
+        <button type="button" class="btn small ghost" id="payNext" aria-label="Next Friday">›</button>
+        <button type="button" class="btn small ghost" id="payThis">This Friday</button>
+      </div>
+      <div class="row gap">
+        <label class="check" id="payUnpaidWrap"><input type="checkbox" id="payUnpaid" checked> Unpaid only</label>
+        <label class="check" id="payPastWrap" hidden><input type="checkbox" id="payPast"> Include past records</label>
+        <label class="check"><input type="checkbox" id="payNoPound"> Without £ sign</label>
+        <button class="btn" id="payCopy">Copy table</button>
+        <button class="btn primary" id="payPdf">Download PDF</button>
+      </div>
+    </div>
+    <p class="hint" id="payHint"></p>
+    <div class="table-wrap" id="payWrap"></div>
+  </div>
+</main>
+
 <main class="view wide-view" data-view="timesheet" hidden>
   <div class="panel">
     <div class="cal-head">
@@ -558,5 +589,6 @@ Peter 550£</pre>
 <script src="js/timesheet.js"></script>
 <script src="js/properties.js"></script>
 <script src="js/sheet.js"></script>
+<script src="js/pay.js"></script>
 </body>
 </html>

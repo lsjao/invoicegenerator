@@ -274,3 +274,19 @@ table.data.log-table tbody th { text-transform: none; letter-spacing: 0; font-si
 .log-days { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .log-days span { display: inline-block; margin-right: 8px; font-size: 12.5px; color: var(--text-2, #5b6b60); }
 .log-days span.part { color: var(--danger); font-weight: 600; }
+
+/* Pay */
+.pay-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 4px 0 8px; }
+.pay-bar .wk-label small { color: var(--text-2, #5b6b60); font-weight: 400; margin-right: 4px; }
+.pay-table { font-variant-numeric: tabular-nums; }
+.pay-table tr.pay-sub td { font-weight: 600; background: var(--surface-2); border-top: 1px solid var(--line); }
+.pay-table tr.pay-grand td { font-weight: 700; border-top: 2px solid var(--text); }
+.pay-table tr.log-diff td { background: var(--danger-tint); }
+.pay-export { padding: 24px; font-family: Inter, system-ui, sans-serif; color: #16211A; }
+.pay-export h2 { margin: 0 0 4px; font-size: 20px; }
+.pay-export p { margin: 0 0 14px; color: #5b6b60; font-size: 13px; }
+.pay-export table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pay-export th, .pay-export td { padding: 7px 8px; border-bottom: 1px solid #E4E2DA; text-align: left; }
+.pay-export th.r, .pay-export td.r { text-align: right; }
+.pay-export thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b60; border-bottom: 1px solid #CFCCC1; }
+.panel #payWrap.table-wrap { max-height: none; overflow-x: auto; }

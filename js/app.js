@@ -76,6 +76,7 @@
     if (v === 'sheet' && window.Sheet) window.Sheet.render();
     else if (v === 'props' && window.Properties && !document.activeElement.closest('#propDetail')) window.Properties.render();
     else if (v === 'timesheet' && window.Timesheet) window.Timesheet.render();
+    else if (v === 'pay' && window.Pay) window.Pay.render();
     else if (v === 'dash' && window.Dashboard) window.Dashboard.render();
     else if (v === 'queue') renderQueue();
   }
@@ -196,6 +197,7 @@
     if (name === 'dash') window.Dashboard && window.Dashboard.render();
     if (name === 'props') { autoAddSites(); renderUnsaved(); window.Properties && window.Properties.render(); }
     if (name === 'sheet') window.Sheet && window.Sheet.render();
+    if (name === 'pay') window.Pay && window.Pay.render();
     if (name === 'timesheet') window.Timesheet && window.Timesheet.render();
     if (name === 'create') renderPreview();
     try { sessionStorage.setItem('im.tab', name); } catch (e) {}
@@ -522,6 +524,7 @@
   function showLogCheck(text, week, force) {
     logText = text;
     logRes = window.LogParser.parse(text, db, { week: week || cur.weekStart, force });
+    window.IM.lastLog = logRes;   // the Pay tab compares it with the summary
     batch = []; selBatch = -1; renderLogCheck(); renderPreview();
   }
   const signed = (h, f) => (h > 0 ? '+' : h < 0 ? '−' : '') + f(Math.abs(h));
@@ -1105,6 +1108,7 @@
     const open = (document.querySelector('.view:not([hidden])') || {}).dataset;
     const v = open && open.view;
     if (v === 'sheet' && window.Sheet) window.Sheet.render();
+    if (v === 'pay' && window.Pay) window.Pay.render();
     if (v === 'props' && window.Properties) window.Properties.render();
     if (v === 'timesheet' && window.Timesheet) window.Timesheet.render();
     if (v === 'dash' && window.Dashboard) window.Dashboard.render();
@@ -1375,7 +1379,7 @@
   $('#ivPdf').addEventListener('click', () => viewing && downloadInvoices([viewing], 'separate', { mark: false }));
   $('#ivEdit').addEventListener('click', () => { if (viewing) { $('#invView').close(); window.IM.loadForEdit(viewing); } });
   window.IM.viewInvoice = viewInvoice;
-  window.IM.saveBlob = saveBlob;
+  window.IM.saveBlob = saveBlob; window.IM.fileName = fileName;
   window.IM.downloadInvoices = downloadInvoices; window.IM.toast = toast;
   async function downloadInvoices(list, mode, opts = {}) {
     if (!window.html2canvas || !window.jspdf) { toast('PDF library did not load. Reload the page and try again.', 5000); return; }
@@ -1867,6 +1871,7 @@
   window.IM.fillSelects = fillSelects; window.IM.ask = ask;
   window.initProperties && window.initProperties();
   window.initSheet && window.initSheet();
+  window.initPay && window.initPay();
   showTab(startTab);
   renderPreview();
 
