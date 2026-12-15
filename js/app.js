@@ -5,6 +5,7 @@
   const P = window.InvoiceParser;
   const uid = () => Math.random().toString(36).slice(2, 10);
   const pad = n => String(n).padStart(2, '0');
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const SUN_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];   // calendars start on Sunday
@@ -108,7 +109,7 @@
     return { sub, vat, vatTotal: vat.reduce((s, v) => s + v.amount, 0), total: sub + vat.reduce((s, v) => s + v.amount, 0) };
   }
   const H = { esc, money, num, longDate, lineDesc, totals, lines, vatLabel };
-  window.IM = { db, H, save, P, weekdayName, shortDate, esc, money, gbp };
+  window.IM = { db, H, save, P, weekdayName, shortDate, esc, money, gbp, pl };
 
   function ask(message, okLabel = 'OK') {
     const d = $('#askDialog');
@@ -190,15 +191,15 @@
   let currentTab = 'create';
   // Page title and one plain line under it, per view
   const PAGES = {
-    create: ['Week', 'Paste the site log, check it against the summary, then make the invoices.'],
-    queue: ['Invoices', 'Everything made so far. Download, mark paid or fix.'],
-    pay: ['Pay', 'What is paid at the end of Friday.'],
-    subs: ['People', 'Subcontractors, their rates and bank details.'],
-    props: ['Properties', 'Where the work happens, and what it costs.'],
-    sheet: ['Weekly sheet', 'Who worked where, each day, with the invoice for each row.'],
-    timesheet: ['Timesheet', 'Days worked by each person.'],
-    dash: ['Dashboard', 'Spend, days and payments over time.'],
-    settings: ['Settings', 'Clients, rates, numbering, password and backup.']
+    create: ['Week', 'Paste the site log, check it against the summary, then make the invoices'],
+    queue: ['Invoices', 'Everything made so far: download, mark paid or fix'],
+    pay: ['Pay', 'What is paid at the end of Friday'],
+    subs: ['People', 'Subcontractors, their rates and bank details'],
+    props: ['Properties', 'Where the work happens, and what it costs'],
+    sheet: ['Weekly sheet', 'Who worked where, each day, with the invoice for each row'],
+    timesheet: ['Timesheet', 'Days worked by each person'],
+    dash: ['Dashboard', 'Spend, days and payments over time'],
+    settings: ['Settings', 'Clients, rates, numbering, password and backup']
   };
   function closeMenu() { $('#rail').classList.remove('open'); document.body.classList.remove('nav-open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
   $('#menuBtn').addEventListener('click', () => { const on = $('#rail').classList.toggle('open'); document.body.classList.toggle('nav-open', on); $('#menuBtn').setAttribute('aria-expanded', on); });
@@ -626,7 +627,7 @@
             <span class="l-sub"><button type="button" class="l-no" data-bthumb="${i}" aria-label="Preview ${esc(inv.from.name)}">${esc(inv.number || 'No number')}</button>${days.length ? ` · ${shortDate(days[0])}${days.length > 1 ? '–' + shortDate(days[days.length - 1]) : ''}` : ''}</span></div>
           <div class="l-num r" title="${Hours.fmtHours(inv.items.reduce((s, x) => s + Hours.hoursOf(x), 0))} worked">${Hours.fmtDays(inv.items.reduce((s, x) => s + Hours.hoursOf(x), 0))}</div>
           <div class="l-num r"><b>${gbp(t.total)}</b></div>
-          <div class="l-state">${issues ? `<span class="tag-state bad">${issues} to fix</span>` : (inv._warn || []).length ? `<span class="tag-state warn">Check</span>` : '<span class="tag-state ok">Ready</span>'}</div>
+          <div class="l-state">${issues ? `<span class="tag-state bad">${issues} to fix</span>` : (inv._warn || []).length ? `<span class="tag-state warn">Check</span>` : '<span class="tag-state">Ready</span>'}</div>
           <div class="l-act"><button class="btn small ghost" data-bact="edit">Edit</button><button class="x" data-bact="del" title="Remove" aria-label="Remove">×</button></div>
           ${needsDetail || inv._format === 'unknown' ? `<div class="l-detail">${formatPill(inv)}
             ${paidControl(inv, 'data-bpaid')}
@@ -731,7 +732,7 @@
       if (!editingId && !numberTouched) { cur.number = numberFor(); fillForm(); }
       renderBatch();
       if (!batch.length) $('#pasteBox').value = '';
-      toast(`${saved.length} invoice(s) queued${replaced ? ` (${replaced} replaced an earlier invoice, same number)` : ''}${batch.length ? ` · ${batch.length} left to fix` : ''}`);
+      toast(`${pl(saved.length, 'invoice')} queued${replaced ? ` (${replaced} replaced an earlier invoice, same number)` : ''}${batch.length ? ` · ${batch.length} left to fix` : ''}`);
       if (e.target.id === 'batchDownload') await downloadInvoices(saved, db.settings.dlMode);
     }
   });
@@ -844,14 +845,14 @@
       ${nu.subs.length ? `<div class="past-new-block"><div class="small muted">Subcontractors (${nu.subs.length})</div><div class="pn-chips">${nu.subs.map(x => { const k = x.name.toLowerCase(); return `<label class="pn-chip"><input type="checkbox" data-pnsub="${esc(k)}"${nv('subs', k).include ? ' checked' : ''}> ${esc(x.name)} <small>${x.n}× · ${gbp(x.total)}</small></label>`; }).join('')}</div></div>` : ''}
       ${nu.sites.length ? `<div class="past-new-block"><div class="small muted">Properties (${nu.sites.length})</div>${nu.sites.map(x => { const st = nv('sites', x.code); return `<div class="pn-site" data-pnk="${esc(x.code)}"><label class="check"><input type="checkbox" data-pnsite${st.include ? ' checked' : ''}> <b>${esc(x.code)}</b> <small>${x.n}× · ${gbp(x.total)}</small></label><input data-pnf="name" placeholder="First line, e.g. 26A Lawford Road" value="${esc(st.name)}"><input data-pnf="area" placeholder="Area" value="${esc(st.area)}"><input data-pnf="postcode" placeholder="Postcode" value="${esc(st.postcode)}"></div>`; }).join('')}</div>` : ''}</div>`;
     box.innerHTML = `
-      <div class="small muted">${past.length} record(s) found${pastSkipped.length ? ` · ${pastSkipped.length} line(s) not understood` : ''}.</div>
+      <div class="small muted">${pl(past.length, 'record')} found${pastSkipped.length ? ` · ${pl(pastSkipped.length, 'line')} not understood` : ''}.</div>
       ${dupBanner}${newPanel}
       <div class="table-wrap"><table class="data past-table">
         <thead><tr><th><input type="checkbox" id="pastAll"${past.length && past.every(r => r.action !== 'skip') ? ' checked' : ''} aria-label="Select all"></th><th>Date</th><th>Subcontractor</th><th>Property</th><th class="r">Amount</th><th>Reference (optional)</th><th>Check</th></tr></thead>
         <tbody>${past.map((r, i) => `<tr data-pi="${i}" class="${r.action === 'skip' ? 'off' : ''}${r.dup ? ' dup dup-' + r.dup : ''}"${pastOnlyDup && !r.dup ? ' hidden' : ''}>
           <td><input type="checkbox" data-pinc${r.action !== 'skip' ? ' checked' : ''}></td><td>${shortDate(r.date)}</td><td>${esc(r.name)}</td><td>${esc(r.site)}</td><td class="r">${gbp(r.amount)}</td>
           <td><input data-pref value="${esc(r.ref)}" placeholder="none" size="10"></td><td><div class="chips">${chips(r)}</div>${dupBox(r)}</td></tr>`).join('')}</tbody></table></div>
-      ${pastSkipped.length ? `<details class="past-skipped"><summary>${pastSkipped.length} line(s) not understood</summary><pre>${esc(pastSkipped.join('\n'))}</pre></details>` : ''}
+      ${pastSkipped.length ? `<details class="past-skipped"><summary>${pl(pastSkipped.length, 'line')} not understood</summary><pre>${esc(pastSkipped.join('\n'))}</pre></details>` : ''}
       <div class="batch-bar"><span class="muted small">${nAdd} to add${nRep ? ` · ${nRep} to replace` : ''}${nSkip ? ` · ${nSkip} skipped` : ''} · ${gbp(sum)} · numbering stays at ${esc(numberFor())}${nSaveSubs || nSaveSites ? ` · also saves ${[nSaveSubs ? nSaveSubs + ' subcontractor' + (nSaveSubs === 1 ? '' : 's') : '', nSaveSites ? nSaveSites + ' propert' + (nSaveSites === 1 ? 'y' : 'ies') : ''].filter(Boolean).join(' and ')}` : ''}</span>
         <button class="btn primary" id="pastAdd"${nAdd + nRep ? '' : ' disabled'}>${nRep ? `Add ${nAdd}, replace ${nRep}` : `Add ${nAdd} past record${nAdd === 1 ? '' : 's'}`}</button></div>`;
   }
@@ -891,7 +892,7 @@
     pastNew = { subs: {}, sites: {} };
     saveNow(); updateBadge(); fillSelects();
     $('#pastBox').value = ''; past = []; pastSkipped = []; renderPast(); renderPastUndo(); renderUnsaved();
-    toast(`${added ? added + ' past record(s) added' : ''}${added && replaced ? ', ' : ''}${replaced ? replaced + ' replaced' : ''}${nSub || nSite ? ` · saved ${[nSub ? nSub + ' subcontractor(s)' : '', nSite ? nSite + ' propert' + (nSite === 1 ? 'y' : 'ies') : ''].filter(Boolean).join(' and ')}` : ''}. Numbering unchanged (next ${numberFor()}).`, 7000);
+    toast(`${added ? pl(added, 'past record') + ' added' : ''}${added && replaced ? ', ' : ''}${replaced ? replaced + ' replaced' : ''}${nSub || nSite ? ` · saved ${[nSub ? nSub + ' subcontractor(s)' : '', nSite ? nSite + ' propert' + (nSite === 1 ? 'y' : 'ies') : ''].filter(Boolean).join(' and ')}` : ''}. Numbering unchanged (next ${numberFor()}).`, 7000);
   }
   $('#pastParse').addEventListener('click', () => ($('#pastBox').value.trim() ? previewPast() : toast('Paste some past invoices first')));
   $('#pastBox').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); previewPast(); } });
@@ -1093,7 +1094,7 @@
     const bad = problems(cur);
     $('#checkList').innerHTML = [
       `<div class="ok">${esc(cur.from.name || '?')} → ${esc(cur.to.name || '?')}</div>`,
-      `<div class="ok">${esc(cur.number)} · ${longDate(cur.date)} · ${cur.items.length} line(s) · Total ${gbp(t.total)}${t.vatTotal ? ` incl. VAT ${gbp(t.vatTotal)}` : ' · No VAT'}</div>`,
+      `<div class="ok">${esc(cur.number)} · ${longDate(cur.date)} · ${pl(cur.items.length, 'line')} · Total ${gbp(t.total)}${t.vatTotal ? ` incl. VAT ${gbp(t.vatTotal)}` : ' · No VAT'}</div>`,
       ...bad.map(b => `<div class="warn">Required: ${b}${b.startsWith('Price') ? ' <button type="button" class="btn small ghost" data-markadv>Mark £0 lines as paid in advance</button>' : ''}</div>`),
       ...warn.map(w => `<div class="warn">${esc(w)}</div>`)
     ].join('');
@@ -1292,12 +1293,12 @@
     if (list.some(i => !i.legacy && numOf(i) === before - 1)) db.settings.nextNo = top + 1;
     saveNow(); renderQueue(); fillForm(); refreshViews();
     if (!editingId && !numberTouched) { cur.number = numberFor(); fillForm(); renderPreview(); }
-    toast(`${list.length} invoice(s) deleted${db.settings.nextNo !== before ? ` · next number ${numberFor()}` : ''}`, 4000);
+    toast(`${pl(list.length, 'invoice')} deleted${db.settings.nextNo !== before ? ` · next number ${numberFor()}` : ''}`, 4000);
   }
   $('#delSel').addEventListener('click', async () => {
     const list = queueItems().filter(i => i.selected);
     if (!list.length) return toast('Toggle on the invoices to delete');
-    if (await ask(`Delete ${list.length} invoice(s): ${list.map(i => i.number).join(', ')}? They also leave the dashboard.`, 'Delete')) deleteInvoices(list);
+    if (await ask(`Delete ${pl(list.length, 'invoice')}: ${list.map(i => i.number).join(', ')}? They also leave the dashboard.`, 'Delete')) deleteInvoices(list);
   });
   $('#markSelPaid').addEventListener('click', () => markPaidFlow(queueItems().filter(i => i.selected && !i.paid)));
 
@@ -1317,7 +1318,7 @@
     else return;
     saveNow(); renderQueue();
     if (!$('[data-view="dash"]').hidden && window.Dashboard) window.Dashboard.render();
-    toast(res === 'ok' ? `${list.length} invoice(s) marked paid` : 'Marked unpaid');
+    toast(res === 'ok' ? `${pl(list.length, 'invoice')} marked paid` : 'Marked unpaid');
   }
   window.IM.markPaidFlow = markPaidFlow;
   $('#queueList').addEventListener('change', e => {
@@ -1505,7 +1506,7 @@
     box.hidden = !subBatch.length;
     if (!subBatch.length) return;
     const n = subBatch.filter(x => x._include).length;
-    box.innerHTML = `<div class="small muted">Found ${subBatch.length} subcontractor(s)</div><div class="batch">${subBatch.map((c, i) => {
+    box.innerHTML = `<div class="small muted">Found ${pl(subBatch.length, 'subcontractor')}</div><div class="batch">${subBatch.map((c, i) => {
       const miss = [['Name', c.name], ['Address', c.addr], ['Account no.', c.accNo], ['Sort code', c.sort], ['Rate', c.rate]].filter(x => !x[1]).map(x => x[0]);
       const existing = findSub(c.name);
       return `<div class="batch-item sub-cand" data-si="${i}">
@@ -1553,7 +1554,7 @@
       subBatch = subBatch.filter(c => !picked.includes(c));
       if (!subBatch.length) $('#subPaste').value = '';
       saveNow(); renderSubBatch(); renderSubs(); fillSelects();
-      toast(`${picked.length} subcontractor(s) saved`);
+      toast(`${pl(picked.length, 'subcontractor')} saved`);
     }
   });
   $('#subDlgFill').addEventListener('click', () => {
@@ -1562,7 +1563,7 @@
     let n = 0;
     SUB_FIELDS.forEach(k => { if (c[k]) { f[k].value = k === 'sort' ? fmtSort(c[k]) : c[k]; n++; } });
     $('#subDlgPaste').value = ''; f.querySelector('.paste-fill').open = false;
-    toast(n ? `Filled ${n} field(s). Check and save.` : 'Nothing recognised');
+    toast(n ? `Filled ${pl(n, 'field')}. Check and save.` : 'Nothing recognised');
   });
   $('#addSub').addEventListener('click', () => openSubDialog(null));
   $('#subList').addEventListener('click', e => {

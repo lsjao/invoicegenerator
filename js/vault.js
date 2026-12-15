@@ -45,7 +45,7 @@ window.Vault = (function () {
     el.className = 'lock';
     el.innerHTML = `
       <form class="lock-card" autocomplete="off">
-        <img src="assets/abacus-mark.png" alt="" width="52" height="61">
+        <img src="assets/abacus-horizontal.png" alt="Abacus Property Construct" width="208" height="56">
         <h1>Invoice Maker</h1>
         ${mode === 'unlock'
           ? `<p>Enter your password to unlock your saved data.</p>

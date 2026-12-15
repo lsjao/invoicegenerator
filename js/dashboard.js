@@ -96,7 +96,7 @@ window.initDashboard = function () {
       const h = max ? d.gross / max * 100 : 0;
       // Label every bar while they fit; with many weeks keep only the tallest and the latest
       const label = d.gross && (weeks.length <= 16 || d.gross === max || w === last) ? `<em>${gbp(d.gross).replace(/\.00$/, '')}</em>` : '';
-      const tip = `w/c ${dm(w)} ${w.slice(0, 4)}\n${gbp(d.gross)}\n${Hours.trim(d.days)} days · ${d.subs.size} subcontractor(s) · ${d.invs.size} invoice(s)`;
+      const tip = `w/c ${dm(w)} ${w.slice(0, 4)}\n${gbp(d.gross)}\n${Hours.trim(d.days)} days · ${window.IM.pl(d.subs.size, 'subcontractor')} · ${window.IM.pl(d.invs.size, 'invoice')}`;
       return `<div class="vbar" data-tip="${esc(tip)}">${label}<i style="height:${d.gross ? Math.max(h, 1.5) : 0}%"></i></div>`;
     }).join('');
     let axis = el.nextElementSibling;
@@ -110,7 +110,7 @@ window.initDashboard = function () {
     const g = [...group(rows, key).values()].sort((a, b) => b.gross - a.gross);
     const max = g[0].gross || 1;
     el.innerHTML = g.map(d => {
-      const tip = `${d.key}${nameFn ? ' ' + nameFn(d.key) : ''}\n${gbp(d.gross)} (net ${gbp(d.net)})\n${Hours.trim(d.days)} days · ${d.invs.size} invoice(s) · ${d.subs.size} subcontractor(s)`;
+      const tip = `${d.key}${nameFn ? ' ' + nameFn(d.key) : ''}\n${gbp(d.gross)} (net ${gbp(d.net)})\n${Hours.trim(d.days)} days · ${window.IM.pl(d.invs.size, 'invoice')} · ${window.IM.pl(d.subs.size, 'subcontractor')}`;
       return `<div class="hbar" data-tip="${esc(tip)}">
         <div class="nm">${esc(d.key)}${nameFn && nameFn(d.key) ? ` <small>${esc(nameFn(d.key))}</small>` : ''}</div>
         <div class="track"><i style="width:${d.gross / max * 100}%"></i></div>
@@ -156,7 +156,7 @@ window.initDashboard = function () {
 
   function lineTable(rows) {
     const sorted = rows.slice().sort((a, b) => b.date.localeCompare(a.date) || a.sub.localeCompare(b.sub));
-    $('#lineCount').textContent = `${rows.length} line(s)`;
+    $('#lineCount').textContent = window.IM.pl(rows.length, 'line');
     $('#lineTable').innerHTML = `<thead><tr><th>Date</th><th>Subcontractor</th><th>Site</th><th>Description</th><th class="r">Hours</th><th class="r">£ / hour</th><th>VAT</th><th class="r">Total</th><th>Invoice</th><th>Status</th></tr></thead><tbody>` +
       sorted.slice(0, 500).map(r => `<tr><td>${r.isWeek ? `w/c ${shortDate(r.date)}` : shortDate(r.date)}</td><td>${esc(r.sub)}</td><td>${esc(r.site)}</td><td>${esc(H.lineDesc(r.it))}</td>
         <td class="r">${Hours.hasHours(r.it) ? Hours.trim(r.qty) : '–'}</td><td class="r">${money(r.it.price)}</td><td>${H.vatLabel(r.it.vat)}</td><td class="r">${gbp(r.gross)}</td>
@@ -169,7 +169,7 @@ window.initDashboard = function () {
     const owed = db.invoices.filter(i => !i.paid && (!sub || window.IM.canonSub(i.from.name) === sub)).sort((a, b) => a.date.localeCompare(b.date));
     const today = new Date(iso(new Date()) + 'T00:00:00Z');
     const total = owed.reduce((a, i) => a + H.totals(i).total, 0);
-    $('#payCount').textContent = owed.length ? `${owed.length} invoice(s) · ${gbp(total)} to pay` : '';
+    $('#payCount').textContent = owed.length ? `${window.IM.pl(owed.length, 'invoice')} · ${gbp(total)} to pay` : '';
     const bySub = {};
     owed.forEach(i => { const n = window.IM.canonSub(i.from.name); bySub[n] = (bySub[n] || 0) + H.totals(i).total; });
     $('#owedBySub').innerHTML = Object.entries(bySub).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<span class="chip">${esc(n)} <b>${gbp(v)}</b></span>`).join('');

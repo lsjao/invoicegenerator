@@ -196,3 +196,61 @@ table.data tbody th, table.data tbody th[scope="row"] { text-transform: none; le
 .sh-block label { display: grid; gap: 6px; margin-bottom: 8px; }
 #shNew .notice { display: block; max-width: 760px; margin-top: 12px; }
 #shNew .notice .row { flex-wrap: nowrap; }
+
+/* ======================================================================
+   v2: charcoal rail, one gold accent, green only for paid or agreeing.
+   Weights 400 and 500, radius by size, sentence-case column labels.
+   ====================================================================== */
+:root {
+  --green: #37312B;            /* old "brand green" uses now resolve to the ink */
+  --accent: #37312B;
+  --accent-hover: #26211D;
+  --accent-tint: #EFEDE8;
+  --rail: #2F2A25;
+  --paid: #1A3920;
+  --paid-tint: #E4ECE1;
+}
+.rail { background: var(--rail); }
+.mbar { background: var(--rail); }
+.lock { background: rgba(47, 42, 37, .55); }
+.rail .brand img { width: 56px; }
+.rail .brand { gap: 10px; padding-bottom: 10px; }
+.rail .brand-name { font-weight: 400; font-size: 13px; letter-spacing: 0; color: #D9D4CC; }
+.rail .tab.active { background: var(--gold); color: #2A251F; font-weight: 500; }
+.rail .tab, .rail .lock-btn { padding: 8px 14px; font-weight: 400; }
+.rail .tab.active .badge { background: #2F2A25; color: #fff; }
+
+/* type: two weights */
+h1, h2, h3, h4, b, strong, th, .btn, .tab, .band-item b, table.data tbody th, .page-head h1 { font-weight: 500; }
+.page-head h1 { font-size: 34px; }
+table.data th { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.band-item b { font-size: 28px; }
+.band-item b em { font-weight: 400; }
+
+/* radius by size: controls 10, cards 16, band 20 over 14, tags 6, the nav keeps its one pill */
+.btn { border-radius: 10px; font-weight: 500; }
+.btn.small { border-radius: 8px; padding: 6px 12px; }
+input, select, textarea { border-radius: 10px; }
+.panel { border-radius: 16px; }
+.band { border-radius: 20px; }
+.band-item { border-radius: 14px; }
+.seg, .mode-tabs, .steps { border-radius: 12px; }
+.seg button, .mode-tabs .mode, .steps .step { border-radius: 8px; }
+.tag-state, .pill, .chip { border-radius: 6px; }
+.lock-card { border-radius: 20px; }
+.modal { border-radius: 18px; }
+
+/* the active choice in a switch is a raised surface, not another gold block */
+.seg button.active, .mode-tabs .mode.active, .steps .step.active { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(55, 49, 43, .14); }
+.steps .step.active span { background: var(--ink); color: #fff; }
+
+/* status: neutral by default; green means paid or agrees, nothing else */
+.tag-state { background: #EFEDE8; color: var(--ink); }
+.tag-state.ok, .pill.paid, .chip.paid { background: var(--paid-tint); color: var(--paid); border-color: transparent; }
+.tag-state.warn { background: var(--warn-tint); color: #6b5a00; }
+.tag-state.bad { background: var(--danger-tint); color: var(--danger); }
+.pill.ok { background: #EFEDE8; color: var(--muted); border-color: transparent; }
+.badge { background: var(--ink); color: #fff; }
+.toast { background: #2F2A25; }
+a { color: var(--ink); }
+.lock-link { color: var(--ink); }

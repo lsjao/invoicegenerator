@@ -28,3 +28,5 @@ body.vadim { background: var(--page); font-size: 16px; }
 .v-table tfoot td { font-weight: 700; border-top: 2px solid var(--ink); }
 .v-warn { margin: 10px 0; padding: 10px 16px 10px 32px; border-radius: 14px; background: var(--warn-tint); color: #54460a; font-size: 14px; }
 @media (max-width: 520px) { .v-card, .v-week-card { padding: 16px; border-radius: 18px; } #vText { min-height: 200px; } .v-actions .btn { flex: 1 1 100%; } }
+.v-head { flex-wrap: wrap; }
+.v-head img { height: 40px; width: auto; }
